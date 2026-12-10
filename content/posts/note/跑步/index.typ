@@ -3,7 +3,7 @@
   title: "跑步训练经验",
   description: "你喜欢跑步吗？",
   date: datetime(year: 2026, month: 9, day: 28),
-  modified: datetime(year: 2026, month: 12, day: 04),
+  modified: datetime(year: 2026, month: 12, day: 10),
   category: "note",
   lang: "zh",
 )
@@ -92,7 +92,7 @@
 跑步后练习视频：https://www.bilibili.com/video/BV1HZNTzsEC1
 力量训练原理：https://www.bilibili.com/video/BV1HWep6REFz
 
-== 训练方式
+== 训练方式感受
 
 === 丹尼尔斯
 
@@ -101,3 +101,5 @@
 === 汉森
 
 汉森真有说法，我练了一个汉森初级半马，甚至不是完整，有一堆吃不下去掉了，跑首马没睡着跑步心率比平时低个至少 5 点，腿特别有劲，就是容易受伤。
+
+接下来我试试汉森高级半马感受一下。

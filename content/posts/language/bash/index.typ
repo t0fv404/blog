@@ -4,7 +4,7 @@
   title: "Bash",
   description: "Bash 个人语法笔记。",
   date: datetime(year: 2026, month: 8, day: 14),
-  modified: datetime(year: 2026, month: 8, day: 31),
+  modified: datetime(year: 2026, month: 12, day: 10),
   category: "language",
   lang: "zh",
 )
@@ -13,7 +13,7 @@
 
 == 代码风格
 
-安全防御式写法， *“不信任任何输入，任何操作都可能失败”。*
+安全防御式写法，*“不信任任何输入，任何操作都可能失败”。*
 
 规则：
 

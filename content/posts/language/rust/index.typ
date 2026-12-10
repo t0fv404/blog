@@ -40,6 +40,50 @@ Rust 文档：https://rustwiki.org/zh-CN/std/index.html
 - 对于 panic 和 错误处理最好的区分方式就是区分传递值是用户给的值，还是别人调用你的代码给的值。
 
 == 项目管理
+https://rustwiki.org/zh-CN/cargo/
+=== TODO
+
+```
+.
+├── Cargo.lock
+├── Cargo.toml
+├── src/
+│   ├── lib.rs
+│   ├── main.rs
+│   └── bin/
+│       ├── named-executable.rs
+│       ├── another-executable.rs
+│       └── multi-file-executable/
+│           ├── main.rs
+│           └── some_module.rs
+├── benches/
+│   ├── large-input.rs
+│   └── multi-file-bench/
+│       ├── main.rs
+│       └── bench_module.rs
+├── examples/
+│   ├── simple.rs
+│   └── multi-file-example/
+│       ├── main.rs
+│       └── ex_module.rs
+└── tests/
+    ├── some-integration-tests.rs
+    └── multi-file-test/
+        ├── main.rs
+        └── test_module.rs
+
+```
+Cargo.toml和Cargo.lock存储在项目的根目录中。
+源代码置于src目录。
+默认库文件是src/lib.rs。
+默认的可执行文件入口是src/main.rs。
+其他可执行文件，可以放入src/bin。
+集成测试放入tests目录。
+示例放入examples目录。
+基准测试放入benches目录。
+如果一份 二进制文件，示例，基准测试或集成测试包含多份源文件，请将 main.rs 放入 src/bin，examples，benches 或 test 目录的子目录中，此时可执行文件的名称将会同目录名称相同。
+
+我们可以使用 cargo feature 对特定标记为相应feature的代码是否在crate编译
 
 === cargo、clippy
 
@@ -99,6 +143,8 @@ Rust 中默认所有项（函数、方法、结构体、枚举、模块和常量
 我们可以用 `use` 把一个模块引入作用域，类似于 C++ 的 `using`。如果两个同名函数都被引入，调用时你需要声明父模块区分二者。使用 `use ... as` 可以取别名。用 `pub use` 可以将项引入作用域并同时使其可供其他代码引入自己的作用域，通常用来重导出方便其他人调用。
 
 `use` 可以使用类似 bash 的星号扩展和花括号扩展。
+
+使用 pub mod foo; 等于向编译器声明，同目录下 foo.rs 或者 foo/mod.rs 内的内容就是 foo 模块。
 
 === 注释和文档
 
@@ -864,33 +910,33 @@ let v = h.get(String::form("b")); // 返回 Option
 
 可以 derive 的 trait：
 #table(
-    columns: (auto, auto, auto),
-    align: (center + horizon, left + horizon, left + horizon),
-    table.header([trait], [提供的能力], [典型用途]),
-    [`Clone`], [`.clone()` 显式克隆], [想复制一个值又不丢原值],
-    [`Copy`], [赋值/传参隐式按位复制], [小类型（数字、bool）；要求所有字段 Copy 且无 Drop，必须先有 Clone],
-    [`Debug`], [`{:?}` / `{:#?}` 格式化], [调试打印、测试断言],
-    [`Default`],
-    [`T::default()`],
-    [默认配置；`..Default::default()` 结构体更新语法；枚举可用 `#[default]` 标记默认变体（1.62+）],
+  columns: (auto, auto, auto),
+  align: (center + horizon, left + horizon, left + horizon),
+  table.header([trait], [提供的能力], [典型用途]),
+  [`Clone`], [`.clone()` 显式克隆], [想复制一个值又不丢原值],
+  [`Copy`], [赋值/传参隐式按位复制], [小类型（数字、bool）；要求所有字段 Copy 且无 Drop，必须先有 Clone],
+  [`Debug`], [`{:?}` / `{:#?}` 格式化], [调试打印、测试断言],
+  [`Default`],
+  [`T::default()`],
+  [默认配置；`..Default::default()` 结构体更新语法；枚举可用 `#[default]` 标记默认变体（1.62+）],
 
-    [`PartialEq` / `Eq`], [`==`、`!=`], [相等比较；`Eq` 是标记 trait，表示自反等价],
-    [`PartialOrd` / `Ord`], [`<`、`>`、`.sort()`、`.max()`], [排序、比较],
-    [`Hash`], [计算哈希值], [`HashMap` / `HashSet` 的 key（需要 `Eq + Hash`）],
-  )
+  [`PartialEq` / `Eq`], [`==`、`!=`], [相等比较；`Eq` 是标记 trait，表示自反等价],
+  [`PartialOrd` / `Ord`], [`<`、`>`、`.sort()`、`.max()`], [排序、比较],
+  [`Hash`], [计算哈希值], [`HashMap` / `HashSet` 的 key（需要 `Eq + Hash`）],
+)
 
 一般手写的 trait：
 #table(
-    columns: (auto, auto, auto),
-    align: (center + horizon, left + horizon, left + horizon),
-    table.header([trait], [提供的能力], [备注]),
-    [`Display`], [`{}` 用户友好输出], [实现后自动获得 `ToString`（blanket impl），`.to_string()` 免费],
-    [`Debug`], [`{:?}` 格式化], [和 `Display` 分工：调试 vs 展示],
-    [`Error`], [`std::error::Error`、错误链 `source()`], [配合 `Box<dyn Error>` 和 `?`],
-    [运算符 trait],
-    [`Add`、`Sub`、`Mul`、`Div`、`Neg`、`Index`、`IndexMut`、`AddAssign` 等],
-    [让 `+`、`[]`、`+=` 作用于自定义类型],
+  columns: (auto, auto, auto),
+  align: (center + horizon, left + horizon, left + horizon),
+  table.header([trait], [提供的能力], [备注]),
+  [`Display`], [`{}` 用户友好输出], [实现后自动获得 `ToString`（blanket impl），`.to_string()` 免费],
+  [`Debug`], [`{:?}` 格式化], [和 `Display` 分工：调试 vs 展示],
+  [`Error`], [`std::error::Error`、错误链 `source()`], [配合 `Box<dyn Error>` 和 `?`],
+  [运算符 trait],
+  [`Add`、`Sub`、`Mul`、`Div`、`Neg`、`Index`、`IndexMut`、`AddAssign` 等],
+  [让 `+`、`[]`、`+=` 作用于自定义类型],
 
-    [`Write` / `Read`], [I/O 读写], [`std::io` 抽象],
-    [`Send` / `Sync`], [能否跨线程转移 / 共享], [自动 trait，编译器自动推导],
-  )
+  [`Write` / `Read`], [I/O 读写], [`std::io` 抽象],
+  [`Send` / `Sync`], [能否跨线程转移 / 共享], [自动 trait，编译器自动推导],
+)

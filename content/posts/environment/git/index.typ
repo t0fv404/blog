@@ -3,7 +3,7 @@
   title: "Git",
   description: "Git 命令速记",
   date: datetime(year: 2026, month: 8, day: 31),
-  modified: datetime(year: 2026, month: 9, day: 1),
+  modified: datetime(year: 2026, month: 12, day: 10),
   category: "environment",
   lang: "zh",
 )
@@ -15,6 +15,8 @@
 文章由 AI 生成，当然我做了些修改，请您甄别。这里的命令都十分简单，也足够使用，更复杂的建议遇到需求再去寻找。
 
 实际上更建议直接 -h 看一下所有命令子选项，非常有帮助，而且 git 的 help 是有中文版本的#footnote[之所以这样强调，是因为我有个朋友看到我的截图才知道有中文版本]。
+
+另外推荐使用 #link("https://github.com/jesseduffield/lazygit/")[lazygit]，这个软件作为 tui 非常适合用来协作
 
 == 使用注意
 === 提交相关
