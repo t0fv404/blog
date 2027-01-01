@@ -3,7 +3,6 @@
   description: "终于",
   date: datetime(year: 2026, month: 12, day: 27),
   modified: datetime(year: 2026, month: 12, day: 27),
-  category: "从0到1的计算机之旅/ysyx/e",
 )
 
 = E 阶段

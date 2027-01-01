@@ -4,7 +4,6 @@
   description: "神秘比赛",
   date: datetime(year: 2026, month: 12, day: 10),
   // modified: datetime(year: 2026, month: 9, day: 28),
-  category: "从0到1的计算机之旅/比赛",
 )
 
 = 浙江省大学生人工智能竞赛-移动杯

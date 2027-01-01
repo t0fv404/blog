@@ -3,12 +3,10 @@
   title: "BOF 原理",
   description: "学习参考用，未在任何实战下使用。",
   date: datetime(year: 2026, month: 9, day: 29),
-  // modified: datetime(year: 2026, month: 9, day: 28),
-  category: "从0到1的计算机之旅/c2",
+  modified: datetime(year: 2027, month: 1, day: 2),
 )
 
 = BOF 原理
-
 == 名词解释和约定说明
 
 COFF 作为编译的中间产物，是 ELF 和 EXE 的基础。虽然包含有机器码，但是它并没有去完整的链接和地址修正，需要链接器进一步修正。
@@ -23,7 +21,7 @@ BOF 的约定声明请查看 CS 官方的#link("https://github.com/Cobalt-Strike
 
 COFF 本质就是一个没有可选头的 PE 格式，当然稍微有点区别。
 
-COFF 没有数据目录和导入导出表，因为还没有链接。但是它有用来给链接器看的重定位表，符号表和字符串表。详情可以看：https://learn.microsoft.com/zh-cn/windows/win32/debug/pe-format
+COFF 没有数据目录和导入导出表，因为还没有链接，但是它有用来给链接器看的重定位表，符号表和字符串表。详情看#link("https://learn.microsoft.com/zh-cn/windows/win32/debug/pe-format")[微软文档]。
 
 === 重定位表
 
@@ -58,7 +56,7 @@ struct {
 };
 ```
 
-需要特别注意一种符号，叫做 COMMON 符号，这是 section_number = 0，但是 value 不为 0 的符号，这时 value 是这个符号的大小。这个类型的符号是未定义值的变量，需要链接器跨文件去寻找，但是由于 BOF 是单文件，所以不会出现这种符号。
+需要特别注意一种符号，叫做 `COMMON` 符号，这是 `section_number = 0 && value != 0` 的符号，这时 value 是这个符号的大小。这种类型的符号是未定义值的变量，需要链接器跨文件去寻找，但是由于 BOF 是单文件，所以不会出现这种符号。
 
 === 字符串表
 
@@ -68,11 +66,9 @@ struct {
 
 COFF 字符串表的开头是包含字符串表其余部分的总大小（以字节为单位）的 4 个字节。 此大小包括大小字段本身，因此如果没有字符串，则此位置中的值将为 4。
 
-大小后面是 COFF 符号表中的符号所指向的以 null 结尾的字符串。
+大小后面是 COFF 符号表中的符号所指向的以 `null` 结尾的字符串。
 
 == 加载器的工作原理
-
-以下内容参考 #link("https://github.com/trustedsec/COFFLoader")[COFFLoader]。
 
 我们可以总结 COFFLoader.c 中的 `RunCOFF()` 做法为以下步骤：
 + 解析文件结构，获取二进制基本信息
@@ -81,9 +77,8 @@ COFF 字符串表的开头是包含字符串表其余部分的总大小（以字
 + 为外部函数填充GOT地址
 + 从入口函数执行
 
-我们详细地一步一步讲：
-+
+可以参考 #link("https://github.com/trustedsec/COFFLoader")[COFFLoader]。
 
 == Beacon 函数接口实现
 
-beacon_compatibility.c 兼容层
+懒得写了，自己去官方仓库看吧。

@@ -3,7 +3,6 @@
   description: "种一棵树最好时机就是现在。",
   date: datetime(year: 2026, month: 12, day: 16),
   modified: datetime(year: 2026, month: 12, day: 30),
-  category: "从0到1的计算机之旅/ysyx/f",
 )
 
 = F 阶段

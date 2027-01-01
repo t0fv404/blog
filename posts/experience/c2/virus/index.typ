@@ -4,7 +4,6 @@
   description: "学习参考用，未在任何实战下使用。",
   date: datetime(year: 2026, month: 9, day: 24),
   modified: datetime(year: 2026, month: 9, day: 28),
-  category: "从0到1的计算机之旅/c2",
 )
 
 = C2 开发学习
