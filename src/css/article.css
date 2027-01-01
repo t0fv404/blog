@@ -82,11 +82,7 @@ pre, code, kbd, samp { font-family: var(--mono); }
   min-inline-size: 0;
   margin-block: 0.5rem;
   overflow-x: auto;
-  overflow-y: hidden;
   overscroll-behavior-inline: contain;
-  line-height: 0;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--theme-muted) 55%, transparent) transparent;
 }
 .article-body .img-scroll > img {
   display: inline-block;
@@ -372,48 +368,38 @@ html[data-theme="dark"] .mermaid-diagram[data-mermaid-state="error"] { color: #f
   .code-copy { transition: none; }
 }
 .code-scroll {
-  --code-padding-block: 0.45rem;
-  --code-hover-bg: color-mix(in srgb, var(--theme-text) 12%, transparent);
+  --code-padding-block: 0.4rem;
+  --code-hover-bg: color-mix(in srgb, var(--theme-text) 14%, transparent);
+  display: flex;
   min-inline-size: 0;
   min-block-size: 0;
-  padding-block: var(--code-padding-block);
   overflow-x: auto;
   overflow-y: hidden;
   font: 0.9rem / 1.5rem var(--mono);
+  background: linear-gradient(var(--code-hover-bg), var(--code-hover-bg))
+    0 var(--code-hover-line-top, -1lh) / 100% var(--code-hover-line-h, 1lh) no-repeat;
 }
+.line-numbers {
+  flex: 0 0 auto;
+  padding: var(--code-padding-block) 0.4rem;
+  color: var(--theme-muted);
+  border-right: 1px solid var(--theme-pre-border);
+  text-align: right;
+  user-select: none;
+}
+.line-number { display: block; }
+.line-number[data-active] { color: var(--theme-heading); }
 .code-scroll pre.code-pre {
-  counter-reset: code-line;
-  width: max-content;
-  min-width: 100%;
+  flex: 1 1 auto;
+  min-width: max-content;
   margin: 0;
-  padding: 0;
+  padding: var(--code-padding-block) 1.1rem;
   background: transparent;
   border: 0;
   overflow: visible;
   font: inherit;
   tab-size: 2;
 }
-.code-pre .line {
-  display: block;
-  width: max-content;
-  min-width: 100%;
-  padding-inline-end: 1.1rem;
-}
-/* Fixed-width CSS counter gutter: line numbers never resize code, and generated content never enters copy selection. */
-.code-pre .line::before {
-  counter-increment: code-line;
-  content: counter(code-line);
-  display: inline-block;
-  width: 2.8rem;
-  padding-inline: 0.5rem 0.7rem;
-  margin-inline-end: 0.6rem;
-  border-inline-end: 1px solid var(--theme-pre-border);
-  color: var(--theme-muted);
-  text-align: end;
-  user-select: none;
-}
-.code-pre .line:hover { background-color: var(--code-hover-bg); }
-.code-pre .line:hover::before { color: var(--theme-heading); }
 .code-scroll pre.code-pre code {
   background: transparent;
   font: inherit;

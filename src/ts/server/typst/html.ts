@@ -1,5 +1,5 @@
-import { load, type CheerioAPI } from "cheerio";
-import { codeToHtml } from "shiki";
+import type { CheerioAPI } from "cheerio";
+import { bundledLanguages, createHighlighter, type BundledLanguage, type LanguageInput } from "shiki";
 import type { MarkdownHeading } from "astro";
 import { blog } from "../../../../site.config";
 import { markAstroImages } from "./images";
@@ -8,7 +8,7 @@ type El = ReturnType<CheerioAPI>;
 const headingSelector = 'h1, h2, h3, h4, h5, h6, [role="heading"][aria-level]';
 const CALLOUT_SELECTOR = 'div[style^="border-inline-start:"]';
 const FEEDBACK = '<span class="copy-feedback" data-copy-label="copied" aria-hidden="true">Copied!</span><span class="copy-feedback" data-copy-label="error" aria-hidden="true">Failed</span>';
-const LINE_SCROLL = '<div class="code-scroll" tabindex="0" aria-label="代码内容"></div>';
+const LINE_SCROLL = '<div class="code-scroll" data-code-scroll tabindex="0" aria-label="代码内容"></div>';
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function mk($: CheerioAPI, html: string): El {
@@ -31,25 +31,44 @@ function copyControl($: CheerioAPI, className: string, ariaLabel: string, label:
   return btn;
 }
 
-// Build-time Shiki highlighting via the official singleton shorthand (handles concurrent
-// language loading and embedded languages itself). defaultColor: false emits the same
-// --shiki-light / --shiki-dark variables consumed by article.css.
-const LANG_ALIASES: Record<string, string> = { conf: "ini", tab: "bash" };
+// Build-time Shiki highlighting (server-side singleton). Emits flat token spans WITHOUT
+// wrapping <span class="line"> blocks, so \n between blocks never creates extra lines in <pre>.
+const SHIKI_LANGS = bundledLanguages as unknown as Record<string, LanguageInput>;
+const LANG_ALIASES: Record<string, string> = { "c++": "cpp", "c#": "csharp", shell: "bash", conf: "ini", tab: "bash" };
 const PLAIN_LANGS = new Set(["text", "txt", "plain", "plaintext", ""]);
 
+let shikiInstance: ReturnType<typeof createHighlighter> | undefined;
+let shikiQueue: Promise<unknown> = Promise.resolve();
+const requestedLangs = new Set<string>();
+
 async function highlightCodeHtml(source: string, lang: string) {
-  const plain = () => source.split("\n").map(l => `<span class="line">${escHtml(l)}</span>`).join("\n");
   const lower = lang.trim().toLowerCase();
-  if (PLAIN_LANGS.has(lower)) return plain();
+  if (PLAIN_LANGS.has(lower)) return undefined;
+  const key = lower in SHIKI_LANGS ? lower : (LANG_ALIASES[lower] ?? lower);
+  if (key === "plaintext" || !(key in SHIKI_LANGS)) return undefined;
+
   try {
-    const html = await codeToHtml(source, {
-      lang: LANG_ALIASES[lower] ?? lower,
-      themes: { light: "github-light", dark: "github-dark" },
-      defaultColor: false,
-    });
-    return load(html)("code").html() ?? plain();
+    shikiInstance ??= createHighlighter({ themes: ["github-light", "github-dark"], langs: [] });
+    const hl = await shikiInstance;
+    if (!requestedLangs.has(key)) {
+      const job = shikiQueue.then(async () => {
+        await hl.loadLanguage(SHIKI_LANGS[key]);
+        requestedLangs.add(key);
+      });
+      shikiQueue = job.catch(() => {});
+      await job;
+    }
+    const { tokens } = hl.codeToTokens(source, { lang: key as BundledLanguage, themes: { light: "github-light", dark: "github-dark" } });
+    return tokens.map(line => line.map(t => {
+      const style = t.htmlStyle as Record<string, string> | undefined;
+      const light = style?.color, dark = style?.["--shiki-dark"];
+      if (!light && !dark) return escHtml(t.content);
+      const vars = `${light ? `--shiki-light: ${light};` : ""}${dark ? ` --shiki-dark: ${dark};` : ""}`.trim();
+      return `<span style="${vars}">${escHtml(t.content)}</span>`;
+    }).join("")).join("\n");
   } catch {
-    return plain(); // unknown language or highlighter failure: plain lines, never drop the article
+    shikiInstance = undefined;
+    return undefined; // never drop an article because highlighting failed
   }
 }
 
@@ -58,15 +77,17 @@ async function formatCodeBlocks($: CheerioAPI) {
     const pre = $(node);
     const code = pre.find("code").first();
     const rawText = (code.length ? code : pre).text();
+    const lineCount = rawText.replace(/\r?\n$/, "").split(/\r?\n/).length;
     const lang = code.attr("data-lang") ?? "";
     const isMermaid = lang.toLowerCase() === "mermaid";
-    code.html(await highlightCodeHtml(rawText, lang));
+    const highlighted = await highlightCodeHtml(rawText, lang);
+    if (highlighted !== undefined) code.html(highlighted);
 
-    const { details, summary, body } = mkFold($, "", !isMermaid);
-    summary.addClass("code-head").attr({ "aria-label": isMermaid ? "Mermaid 源码" : lang ? `${lang} 代码` : "代码内容", "data-pagefind-ignore": "" });
-    summary.append(mk($, '<span class="code-language"></span>').text(isMermaid ? "Mermaid · 源码" : lang));
-    const codeScroll = mk($, LINE_SCROLL);
-    body.append(codeScroll);
+    const details = mk($, `<details class="fold"${isMermaid ? "" : " open"}><summary class="code-head"><span class="code-language"></span></summary><div class="fold-body">${LINE_SCROLL}</div></details>`);
+    details.children("summary").attr({ "aria-label": isMermaid ? "Mermaid 源码" : lang ? `${lang} 代码` : "代码内容", "data-pagefind-ignore": "" })
+      .children("span").text(isMermaid ? "Mermaid · 源码" : lang);
+    const numbers = `<span class="line-numbers" aria-hidden="true" data-line-numbers data-copy-ignore data-pagefind-ignore>${Array.from({ length: lineCount }, (_, i) => `<span class="line-number">${i + 1}</span>`).join("")}</span>`;
+    const scroll = details.find(".code-scroll").append(mk($, numbers));
 
     const frame = mk($, '<div data-code-scope></div>').addClass(isMermaid ? "mermaid-source fold-with-actions" : "code-frame fold-with-actions")
       .append(details, copyControl($, "code-copy fold-actions", "复制代码", "Copy", { "data-copy": "code" }));
@@ -82,7 +103,7 @@ async function formatCodeBlocks($: CheerioAPI) {
         .append(fig.details, copyControl($, "code-copy mermaid-copy fold-actions", "复制 Mermaid 图片（PNG）", "Copy PNG", { "data-copy": "mermaid-image" }));
       pre.replaceWith(mk($, '<div class="code-frame mermaid-frame"></div>').append(view, frame));
     } else pre.replaceWith(frame);
-    codeScroll.append(pre);
+    scroll.append(pre);
   }
 }
 

@@ -3,6 +3,7 @@
 // IntersectionObserver band) stays accurate after anchor jumps and fast scrolls.
 
 let activeId: string | undefined;
+let pinnedId: string | undefined; // explicit anchor-jump target, released when scrolling away
 let headingEls: HTMLElement[] = [];
 let linksById = new Map<string, HTMLAnchorElement[]>();
 let articleEl: HTMLElement | null = null;
@@ -51,12 +52,19 @@ export function onClick(event: MouseEvent) {
 }
 
 export function setActiveById(id?: string) {
+  pinnedId = id;
   if (id) markCurrent(id);
+}
+
+// Released on explicit user scroll input (wheel/touch/keys), never by programmatic smooth scroll.
+export function releasePin() {
+  pinnedId = undefined;
 }
 
 export function resetPage() {
   autoOpened.clear();
   activeId = undefined;
+  pinnedId = undefined;
   linksById = new Map();
   for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-toc-tree] a[href^='#']")) {
     const href = link.getAttribute("href") ?? "";
@@ -98,6 +106,12 @@ export function updateProgress() {
   }
 
   if (!headingEls.length) return;
+  // Hold explicit jump target during programmatic scroll; released only on user input.
+  if (pinnedId) {
+    markCurrent(pinnedId);
+    return;
+  }
+
   const line = Math.max(90, vh * 0.18);
   let index = 0;
   for (let i = 0; i < tops.length; i++) if (tops[i] <= line) index = i;
