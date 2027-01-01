@@ -13,7 +13,7 @@ export const blog = {
   ],
   footer: {
     copyright: "© CC BY-SA 4.0 t0fv404",
-    credit: { href: "https://github.com/t0fv404/t0fv404.github.io", label: "t0fv404's blog" },
+    credit: { href: "https://github.com/t0fv404/blog", label: "t0fv404's blog" },
   },
   theme: {
     storageKey: "theme-preference", // 主题偏好的存储键名
