@@ -5,13 +5,13 @@
     "types": ["node"],
     "paths": {
       "@components/*": [
-        "./src/components/*"
+        "./src/astro/components/*"
       ],
       "@layouts/*": [
-        "./src/layouts/*"
+        "./src/astro/layouts/*"
       ],
-      "@lib/*": [
-        "./src/lib/*"
+      "@server/*": [
+        "./src/ts/server/*"
       ]
     }
   }

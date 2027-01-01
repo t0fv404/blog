@@ -16,10 +16,11 @@ npm run preview  # 预览构建产物
 
 ## 编写文章
 
-每篇文章有一个目录，入口为 `index.typ`。例如，`content/posts/language/demo/index.typ` 对应 `/posts/language/demo/`。
+每篇文章有一个目录，入口为 `index.typ`，例如，`posts/language/demo/index.typ` 对应 `/posts/language/demo/`。若文章编译失败自动跳过。
 
+文章模板：
 ```typ
-#import "/typst/site.typ": template
+#import "/src/typst/site.typ": template
 
 #show: template.with(
   title: "第一篇文章",

@@ -1,0 +1,11 @@
+---
+import TypstPage from "@components/TypstPage.astro";
+import { getPosts } from "@server/posts";
+
+export async function getStaticPaths() {
+  return (await getPosts()).map(entry => ({ params: { slug: `posts/${entry.id}` }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+---
+<TypstPage {entry} />

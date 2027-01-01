@@ -1,0 +1,32 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import ReadingTools from "@components/ReadingTools.astro";
+import type { Heading } from "@server/headings";
+
+interface Props {
+  title: string;
+  titleHtml?: string;
+  titleId?: string;
+  description?: string;
+  date?: string;
+  modified?: string;
+  category?: string;
+  headings: Heading[];
+  pagefindBody?: boolean;
+}
+
+const { title, titleHtml, titleId = "heading-0", description = "", date, modified, category, headings, pagefindBody = false } = Astro.props;
+const mainHeading = { slug: titleId, depth: 1, text: title };
+---
+<BaseLayout {title} {description}>
+  <article class="article-column" data-pagefind-body={pagefindBody ? true : undefined}>
+    <h1 id={mainHeading.slug} aria-label={titleHtml ? title : undefined}
+      data-pagefind-meta={pagefindBody ? "title[data-article-title]" : undefined} data-article-title={pagefindBody ? title : undefined}>
+      <span class="article-title">{titleHtml ? <Fragment set:html={titleHtml} /> : title}</span>
+    </h1>
+    {(date || category || modified) && <div class="page-meta">{date && <time datetime={date}>{date}</time>}{category && <span> · {category}</span>}{modified && <span> · 更新于 {modified}</span>}</div>}
+    <div class="article-body"><slot /></div>
+  </article>
+  <aside slot="reading-tools" class="article-body footnote-preview" aria-label="脚注预览" inert></aside>
+  <ReadingTools slot="reading-tools" headings={[mainHeading, ...headings]} />
+</BaseLayout>

@@ -1,0 +1,12 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props { src: ImageMetadata | string; alt: string }
+const { src, alt } = Astro.props;
+const widths = typeof src !== "string" && !["svg", "gif"].includes(src.format)
+  ? [...new Set([320, 480, 832].map(width => Math.min(width, src.width)))] : undefined;
+---
+{typeof src !== "string"
+  ? <Image src={src} alt={alt} class="post-cover" loading="lazy" decoding="async" widths={widths} sizes={widths ? "(max-width: 560px) 90vw, 26rem" : undefined} />
+  : <img src={src} alt={alt} class="post-cover" loading="lazy" decoding="async" />}

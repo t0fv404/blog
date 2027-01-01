@@ -1,0 +1,7 @@
+---
+import TypstPage from "@components/TypstPage.astro";
+import { getEntry } from "astro:content";
+const entry = await getEntry("pages", "404");
+if (!entry) throw new Error("找不到 404 页：posts/404.typ");
+---
+<TypstPage {entry} />

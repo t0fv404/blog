@@ -6,8 +6,7 @@
     "dev": "astro dev",
     "build": "astro build && pagefind --site dist",
     "preview": "astro preview",
-    "check": "astro check",
-    "fonts:subset": "node scripts/subset-font.mjs"
+    "check": "astro check"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
@@ -20,8 +19,6 @@
     "@myriaddreamin/typst-ts-node-compiler": "0.8.0-rc4",
     "@types/node": "^22.20.7",
     "cheerio": "^1.2.0",
-    "mrmime": "^2.0.1",
-    "subset-font": "^2.10.0",
     "typescript": "^6.0.3"
   },
   "engines": {

@@ -1,23 +1,20 @@
 import { defineConfig } from "astro/config";
-import { blog } from "./site.config.mjs";
+import { blog } from "./src/ts/server/site.ts";
 
 export default defineConfig({
+  srcDir: "./src/astro",
+  publicDir: "./assets",
   site: blog.url,
   output: "static",
   prefetch: false,
+  trailingSlash: "always",
   integrations: [{
-    name: "blog-typst-assets",
+    name: "blog-endpoints",
     hooks: {
-      // Astro excludes underscore-prefixed files from file-based routing.
-      "astro:config:setup": ({ injectRoute }) => injectRoute({
-        pattern: "/_typst/[asset]",
-        entrypoint: "./src/lib/typst-asset-route.ts",
-      }),
+      "astro:config:setup": ({ injectRoute }) => {
+        injectRoute({ pattern: "/rss.xml", entrypoint: "./src/ts/server/rss.ts" });
+        injectRoute({ pattern: "/search-index.json", entrypoint: "./src/ts/server/search-index.ts" });
+      },
     },
   }],
-  vite: {
-    // Pre-bundle the lazy renderer before a page asks for it, so visiting
-    // the first diagram doesn't invalidate Vite's dependency URLs mid-load.
-    optimizeDeps: { include: ["mermaid"] },
-  },
 });

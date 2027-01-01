@@ -1,0 +1,18 @@
+---
+import type { HeadingBranch } from "@server/headings";
+interface Props { branches: HeadingBranch[] }
+const { branches } = Astro.props;
+---
+<ul>
+  {branches.map(({ slug, text, children }) => (
+    <li class:list={["heading-row", children.length && "fold-with-actions"]}>
+      {children.length > 0 && (
+        <details class="fold">
+          <summary class="heading-disclosure" aria-label={`展开或折叠「${text}」的子目录`}></summary>
+          <div class="fold-body"><Astro.self branches={children} /></div>
+        </details>
+      )}
+      <a class:list={[children.length && "fold-actions"]} href={`#${encodeURIComponent(slug)}`}>{text}</a>
+    </li>
+  ))}
+</ul>
