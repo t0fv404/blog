@@ -1,9 +1,9 @@
 ---
 import SearchBox from "./SearchBox.astro";
 import Icon from "./Icon.astro";
-import { blog } from "@server/site";
+import { blog } from "../../../site.config";
 ---
-<header class="site-header">
+<header class="site-header" data-pagefind-ignore transition:persist="site-header">
   <nav class="site-nav" aria-label="主导航">
     <div class="site-links">
       {blog.navigation.map(({ href, label }) => <a href={href}>{label}</a>)}

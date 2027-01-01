@@ -17,9 +17,9 @@ async function writeText(value: string) {
   area.select();
   area.setSelectionRange(0, value.length);
   try {
-    // Legacy fallback for non-secure HTTP origins (typed explicitly to silence deprecation hint).
-    const legacy = document as unknown as { execCommand(command: string): boolean };
-    if (!legacy.execCommand("copy")) throw new Error("Copy command rejected");
+    // Legacy fallback for non-secure HTTP origins (Reflect avoids TS 6 deprecation hint on execCommand).
+    const exec = Reflect.get(document, "execCommand") as (command: string) => boolean;
+    if (!exec.call(document, "copy")) throw new Error("Copy command rejected");
   } finally {
     area.remove();
   }
@@ -51,22 +51,14 @@ async function runCopy(control: HTMLElement, feedback: HTMLElement, name: string
   }, isRss ? 1600 : 1400));
 }
 
-function cellText(cell: HTMLTableCellElement) {
-  const parts: string[] = [];
-  const read = (node: Node) => {
-    if (node instanceof Text) { parts.push(node.data.replace(/[ \t\r\n\f]+/g, " ")); return; }
-    if (!(node instanceof Element) || node.matches("script, style, summary, button, [hidden], [data-copy-ignore]")) return;
-    if (node.matches("br, pre")) { parts.push(node.matches("pre") ? `\n${node.textContent ?? ""}\n` : "\n"); return; }
-    const block = node.matches("p, div, li, blockquote, h1, h2, h3, h4, h5, h6");
-    if (block) parts.push("\n");
-    node.childNodes.forEach(read);
-    if (block) parts.push("\n");
-  };
-  cell.childNodes.forEach(read);
-  return parts.join("").replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{2,}/g, "\n").trim();
-}
+const cellValue = (cell: HTMLTableCellElement) =>
+  cell.innerText.replace(/\u00a0/g, " ").replace(/\n{2,}/g, "\n").trim();
 
 export function tableValues(table: HTMLTableElement) {
+  // Fast path for ordinary tables without merged cells.
+  if (!table.querySelector("[colspan],[rowspan]")) {
+    return [...table.rows].map(row => [...row.cells].map(cellValue));
+  }
   const rows = [...table.rows];
   const grid: string[][] = rows.map(() => []);
   for (const [y, row] of rows.entries()) {
@@ -77,7 +69,7 @@ export function tableValues(table: HTMLTableElement) {
       while (grid[y][x] !== undefined) x++;
       const height = Math.min(cell.rowSpan || rowsLeft, rowsLeft);
       for (let r = y; r < y + height; r++) for (let c = x; c < x + cell.colSpan; c++) grid[r][c] = "";
-      grid[y][x] = cellText(cell);
+      grid[y][x] = cellValue(cell);
       x += cell.colSpan;
     }
   }
@@ -124,6 +116,61 @@ async function copyTable(table: HTMLTableElement, format: TableFormat) {
   await writeText(tableToTsv(values)); // Rich clipboard unavailable (e.g. plain HTTP): degrade to TSV text.
 }
 
+// Rasterize rendered Mermaid SVG at 2x with theme background and copy PNG (or download as fallback).
+async function copyMermaidImage(svg: SVGSVGElement | null) {
+  if (!svg) throw new Error("Mermaid diagram not rendered yet");
+  const vb = svg.viewBox?.baseVal;
+  const rect = svg.getBoundingClientRect();
+  const w = Math.ceil(vb && vb.width > 0 ? vb.width : rect.width);
+  const h = Math.ceil(vb && vb.height > 0 ? vb.height : rect.height);
+  if (!w || !h) throw new Error("Empty diagram size");
+
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  clone.style.maxWidth = "none";
+  const svgText = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+  const url = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Failed to load diagram SVG"));
+      el.src = url;
+    });
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--theme-bg").trim() || "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("PNG encode failed")), "image/png"));
+
+    if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        return true;
+      } catch {}
+    }
+    // Non-secure HTTP / clipboard image permission unavailable: download PNG instead.
+    const a = document.createElement("a");
+    const dl = URL.createObjectURL(png);
+    a.href = dl;
+    a.download = "mermaid-diagram.png";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(dl), 10_000);
+    return false;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // Returns true when the click belonged to a copy control.
 export function onClick(event: MouseEvent): boolean {
   if (event.button !== 0 || event.ctrlKey || event.metaKey) return false;
@@ -146,6 +193,18 @@ export function onClick(event: MouseEvent): boolean {
   }
   const button = target?.closest<HTMLElement>("[data-copy]");
   if (!button) return false;
+  if (button.dataset.copy === "mermaid-image") {
+    const svg = button.closest<HTMLElement>("[data-mermaid-view]")?.querySelector<SVGSVGElement>(".mermaid-diagram svg") ?? null;
+    const feedbackLabel = button.querySelector<HTMLElement>('[data-copy-label="copied"]');
+    void runCopy(button, button, "Mermaid 图片", async () => {
+      const copiedToClipboard = await copyMermaidImage(svg);
+      if (!copiedToClipboard && feedbackLabel) {
+        feedbackLabel.textContent = "Saved!";
+        window.setTimeout(() => { feedbackLabel.textContent = "Copied!"; }, 1350);
+      }
+    });
+    return true;
+  }
   if (button.dataset.copy === "code") {
     const text = button.closest("[data-code-scope]")?.querySelector("pre")?.textContent ?? "";
     void runCopy(button, button, "复制代码", () => writeText(text));

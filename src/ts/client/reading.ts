@@ -3,9 +3,11 @@
 // IntersectionObserver band) stays accurate after anchor jumps and fast scrolls.
 
 let activeId: string | undefined;
-let pinnedId: string | undefined; // explicit anchor-jump target, released when scrolling away
 let headingEls: HTMLElement[] = [];
 let linksById = new Map<string, HTMLAnchorElement[]>();
+let articleEl: HTMLElement | null = null;
+let progressFillEl: HTMLElement | null = null;
+let edgeButtons: HTMLElement[] = [];
 const autoOpened = new Set<HTMLDetailsElement>();
 
 function markCurrent(id: string) {
@@ -49,19 +51,12 @@ export function onClick(event: MouseEvent) {
 }
 
 export function setActiveById(id?: string) {
-  pinnedId = id;
   if (id) markCurrent(id);
-}
-
-// Released on explicit user scroll input (wheel/touch/keys), never by programmatic smooth scroll.
-export function releasePin() {
-  pinnedId = undefined;
 }
 
 export function resetPage() {
   autoOpened.clear();
   activeId = undefined;
-  pinnedId = undefined;
   linksById = new Map();
   for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-toc-tree] a[href^='#']")) {
     const href = link.getAttribute("href") ?? "";
@@ -76,23 +71,26 @@ export function resetPage() {
   headingEls = [...document.querySelectorAll<HTMLElement>(
     ".article-column h1[id], .article-column h2[id], .article-column h3[id], .article-column h4[id], .article-column h5[id], .article-column h6[id], .article-column [role='heading'][id]",
   )].filter(el => linksById.has(el.id));
+  articleEl = document.querySelector<HTMLElement>(".article-column");
+  progressFillEl = document.querySelector<HTMLElement>("[data-toc-progress]");
+  edgeButtons = [...document.querySelectorAll<HTMLElement>("[data-scroll-edge]")];
 }
 
 export function updateProgress() {
   // Batch all layout reads first (called once per rAF frame from index.ts).
   const y = scrollY, vh = innerHeight;
-  const article = document.querySelector<HTMLElement>(".article-column");
+  const article = articleEl?.isConnected ? articleEl : (articleEl = document.querySelector<HTMLElement>(".article-column"));
   const start = article ? article.getBoundingClientRect().top + y : 0;
   const travel = (article ? article.offsetHeight : document.documentElement.scrollHeight) - vh;
   const progress = travel > 0 ? Math.min(1, Math.max(0, (y - start) / travel)) : 0;
   const tops = headingEls.map(el => el.getBoundingClientRect().top);
 
-  const fill = document.querySelector<HTMLElement>("[data-toc-progress]");
+  const fill = progressFillEl?.isConnected ? progressFillEl : (progressFillEl = document.querySelector<HTMLElement>("[data-toc-progress]"));
   if (fill) fill.style.transform = `scaleY(${progress.toFixed(4)})`;
 
   // At the top offer "jump to bottom"; once scrolled away offer "back to top".
   const mode = y <= 120 ? "bottom" : "top";
-  for (const btn of document.querySelectorAll<HTMLElement>("[data-scroll-edge]")) {
+  for (const btn of edgeButtons.filter(b => b.isConnected)) {
     if (btn.dataset.mode !== mode) {
       btn.dataset.mode = mode;
       btn.textContent = mode === "bottom" ? "跳转到底部" : "回到顶部";
@@ -100,12 +98,6 @@ export function updateProgress() {
   }
 
   if (!headingEls.length) return;
-  // Hold explicit jump target during programmatic scroll; released only on user input.
-  if (pinnedId) {
-    markCurrent(pinnedId);
-    return;
-  }
-
   const line = Math.max(90, vh * 0.18);
   let index = 0;
   for (let i = 0; i < tops.length; i++) if (tops[i] <= line) index = i;

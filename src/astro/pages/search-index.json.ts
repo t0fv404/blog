@@ -1,10 +1,10 @@
-export const prerender = true;
-import { getPosts, postUrl } from "./posts";
+import { getPosts, postUrl } from "@server/posts";
 
+// Dev-only full-text index for instant search without Pagefind's post-build index.
+// Production search is served by Pagefind in /pagefind/, so content is omitted from static builds.
 export async function GET() {
   return Response.json((await getPosts()).map(({ id, body, data: { title, description, category, date } }) => ({
     title, description, category, date, url: postUrl(id),
-    // Full-text search is served by Pagefind in production.
     ...(import.meta.env.DEV ? { content: body } : {}),
   })));
 }

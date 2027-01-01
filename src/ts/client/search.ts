@@ -45,9 +45,14 @@ async function findHits(query: string, terms: string[]) {
   return await Promise.all(results.slice(0, 20).map(result => result.data()));
 }
 
-const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", "#x27": "'" };
+const entityDecoder = document.createElement("textarea");
 function excerptParts(excerpt: string) {
-  return excerpt.split(/<\/?mark>/gi).map(part => part.replace(/&(amp|lt|gt|quot|apos|#39|#x27);/gi, (match, key) => entities[key.toLowerCase()] ?? match));
+  // A detached <textarea> parses its innerHTML purely as text (no elements/scripts execute),
+  // and .value decodes every valid HTML entity natively.
+  return excerpt.split(/<\/?mark\b[^>]*>/gi).map(part => {
+    entityDecoder.innerHTML = part;
+    return entityDecoder.value;
+  });
 }
 
 function fallbackExcerpt(hit: Hit, terms: string[]) {

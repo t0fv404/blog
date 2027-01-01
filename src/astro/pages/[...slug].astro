@@ -5,9 +5,9 @@ import { getPosts } from "@server/posts";
 
 export async function getStaticPaths() {
   const posts = (await getPosts()).map(entry => ({ params: { slug: `posts/${entry.id}` }, props: { entry } }));
-  // about/404 have dedicated routes (including 404.html); every other top-level posts/<name>.typ maps to /<name>/.
+  // Root posts/<name>.typ (such as about.typ) maps to /<name>/; 404 is handled by 404.astro -> 404.html.
   const extraPages = (await getCollection("pages"))
-    .filter(entry => entry.id !== "about" && entry.id !== "404")
+    .filter(entry => entry.id !== "404")
     .map(entry => ({ params: { slug: entry.id }, props: { entry } }));
   return [...posts, ...extraPages];
 }

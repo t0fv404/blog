@@ -1,14 +1,16 @@
 ---
 import { render, type CollectionEntry } from "astro:content";
 import ArticleLayout from "@layouts/ArticleLayout.astro";
+import { postUrl, transitionNameForUrl } from "@server/posts";
 
 interface Props { entry: CollectionEntry<"posts"> | CollectionEntry<"pages">; description?: string }
 const { entry, description = entry.data.description } = Astro.props;
-const { title, titleHtml, titleId, date, modified, category } = entry.data;
+const { title, date, modified, category } = entry.data;
+const { titleHtml, titleId } = (entry.rendered?.metadata ?? {}) as { titleHtml?: string; titleId?: string };
 const isPost = entry.collection === "posts";
 const { Content, headings } = await render(entry);
 ---
 <ArticleLayout {title} {titleHtml} {titleId} {description} {date} {modified} category={isPost ? category : undefined}
-  {headings} pagefindBody={isPost}>
+  {headings} pagefindBody={isPost} titleTransition={isPost ? transitionNameForUrl(postUrl(entry.id)) : undefined}>
   <Content />
 </ArticleLayout>

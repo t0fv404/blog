@@ -1,43 +1,8 @@
-// Runtime-only article behaviors that cannot be static HTML: code line hover position,
-// footnote hover popups, and Mermaid lazy SVG rendering with theme refresh.
+// Runtime-only article behaviors that cannot be static HTML: footnote hover popups
+// and Mermaid lazy SVG rendering with theme refresh.
+// (Code line numbers, line hover highlight and image scrollbars are pure native CSS.)
 
 const root = document.documentElement;
-
-// --- Code line hover highlight (single delegated pointer handler) ---
-let activeLine: Element | undefined;
-let activeScroll: HTMLElement | undefined;
-
-function clearLineHover() {
-  activeLine?.removeAttribute("data-active");
-  activeLine = undefined;
-  activeScroll?.style.removeProperty("--code-hover-line-top");
-  activeScroll = undefined;
-}
-
-export function onPointerMove(event: PointerEvent) {
-  if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
-  const scroll = event.target.closest<HTMLElement>("[data-code-scroll]");
-  if (!scroll) { if (activeScroll) clearLineHover(); return; }
-  const gutter = scroll.querySelector("[data-line-numbers]");
-  const first = gutter?.firstElementChild;
-  if (!gutter || !first) return;
-  const { top, height } = first.getBoundingClientRect();
-  const line = gutter.children[Math.floor((event.clientY - top) / height)];
-  if (activeScroll && activeScroll !== scroll) clearLineHover();
-  activeLine?.removeAttribute("data-active");
-  activeScroll = scroll;
-  activeLine = line;
-  if (line) {
-    line.setAttribute("data-active", "");
-    scroll.style.setProperty("--code-hover-line-top", `${line.getBoundingClientRect().top - scroll.getBoundingClientRect().top}px`);
-  } else scroll.style.removeProperty("--code-hover-line-top");
-}
-
-export function onPointerOut(event: PointerEvent) {
-  const target = event.target instanceof Element ? event.target : null;
-  const scroll = target?.closest("[data-code-scroll]");
-  if (scroll && !(event.relatedTarget instanceof Node && scroll.contains(event.relatedTarget))) clearLineHover();
-}
 
 // --- Footnote hover preview ---
 let activeRef: HTMLAnchorElement | undefined;
@@ -117,7 +82,6 @@ export function onKeyDownEscape(event: KeyboardEvent) {
   if (event.key === "Escape" && activeRef) closePreview();
 }
 export function resetArticlePage() {
-  clearLineHover();
   closePreview();
   diagramObserver?.disconnect();
   const diagrams = document.querySelectorAll<HTMLElement>(".mermaid-diagram[data-mermaid-source]");

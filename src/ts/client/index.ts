@@ -9,7 +9,6 @@ import * as article from "./article";
 
 navigation.initNavigation();
 
-document.addEventListener("click", event => navigation.onAnchorClickCapture(event), { capture: true });
 document.addEventListener("click", (event) => {
   reading.onClick(event);
   if (theme.onClick(event) || copy.onClick(event)) return;
@@ -18,15 +17,10 @@ document.addEventListener("click", (event) => {
   if (event.target.closest("[data-footnote-preview] a")) article.closePreview();
 });
 document.addEventListener("keydown", (event) => {
-  if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) reading.releasePin();
   copy.onKeyDown(event);
   article.onKeyDownEscape(event);
 });
-document.addEventListener("pointermove", article.onPointerMove, { passive: true });
-document.addEventListener("pointerout", (event) => {
-  article.onPointerOut(event);
-  article.onPointerOutFootnote(event);
-}, { passive: true });
+document.addEventListener("pointerout", article.onPointerOutFootnote, { passive: true });
 document.addEventListener("pointerover", article.onPointerOver, { passive: true });
 document.addEventListener("focusin", (event) => {
   article.onFocusIn(event);
@@ -59,8 +53,6 @@ const onScrollOrResize = () => {
 };
 window.addEventListener("scroll", onScrollOrResize, { passive: true });
 window.addEventListener("resize", onScrollOrResize, { passive: true });
-window.addEventListener("wheel", () => reading.releasePin(), { passive: true });
-window.addEventListener("touchmove", () => reading.releasePin(), { passive: true });
 
 // Official Astro lifecycle: fires once on initial load and after every ClientRouter swap.
 const onPage = () => {

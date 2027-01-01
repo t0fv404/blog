@@ -61,41 +61,95 @@ pre, code, kbd, samp { font-family: var(--mono); }
 }
 .article-body :is(blockquote, .callout) > p:first-child { margin-block-start: 0; }
 .article-body :is(blockquote, .callout) > p:last-child { margin-block-end: 0; }
-.article-body .callout > p:first-child:has(> span > :is(img.typst-frame, svg)) {
+.article-body .callout > p:first-child:has(> span > svg) {
   margin-block-start: 0 !important;
   color: var(--theme-heading) !important;
 }
-.article-body .callout > p:first-child > span > :is(img.typst-frame, svg) {
+.article-body .callout > p:first-child > span > svg {
   width: 1em;
   height: 1em;
   margin: 0;
 }
 
-.article-body img { display: block; max-height: 80vh; margin: 1.5rem auto; }
+.article-body img { display: block; max-width: 100%; height: auto; margin: 1.5rem auto; }
 .article-body figure { max-width: 100%; margin: 1.75rem 0; }
 .article-body figcaption { margin-top: 0.6rem; color: var(--theme-muted); text-align: center; font-size: 0.95rem; }
 
-.table-scroll { max-width: 100%; overflow-x: auto; overflow-y: visible; }
+/* Images show at natural size inside their own local horizontal scroll container. */
+.img-scroll {
+  display: block;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin-block: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  line-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--theme-muted) 55%, transparent) transparent;
+}
+.article-body .img-scroll > img {
+  display: inline-block;
+  vertical-align: top;
+  inline-size: auto;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: none;
+  margin: 0;
+}
 
-.article-body table {
-  width: 100%;
+/* Clean booktabs-style rules (no zebra striping), local horizontal scroll, sticky first column. */
+.table-scroll {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.table-scroll table {
+  width: max-content;
+  min-width: 100%;
   max-width: none;
-  border-collapse: collapse;
+  border-collapse: separate;
   border-spacing: 0;
+  border-block: 1.5px solid var(--theme-table-border);
+  background: transparent;
   font-size: 0.98rem;
 }
-.article-body th,
-.article-body td {
-  padding: 0.6rem 0.8rem;
-  line-height: 1.7;
+.table-scroll th,
+.table-scroll td {
+  max-inline-size: 24em;
+  min-inline-size: 3.5rem;
+  padding: 0.65rem 0.9rem;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
   vertical-align: top;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--theme-table-row-even);
+  background-color: transparent;
 }
-.article-body thead th,
-.article-body tr:first-child th { border-bottom: 2px solid var(--theme-table-border); font-weight: 700; }
-.article-body tbody tr:last-child td { border-bottom: 0; }
+.table-scroll td { border-bottom: 1px solid color-mix(in srgb, var(--theme-table-border) 55%, transparent); }
+.table-scroll thead th {
+  background-color: var(--theme-table-header-bg);
+  color: var(--theme-heading);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--theme-table-border);
+}
+.table-scroll tbody tr:last-child td { border-bottom: 0; }
+.table-scroll tbody tr:hover > th,
+.table-scroll tbody tr:hover > td { background-color: var(--theme-table-row-hover); }
+
+/* Sticky leftmost column: stays fixed while other columns slide underneath. */
+.table-scroll :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--theme-bg);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--theme-table-border) 80%, transparent);
+}
+.table-scroll thead th:first-child {
+  z-index: 2;
+  background-color: var(--theme-table-header-bg);
+}
 
 .article-body math[display="block"] { margin-block: 1em; }
 .math-inline { display: inline-block; vertical-align: baseline; padding-inline: 0.08em; }
@@ -304,8 +358,8 @@ html[data-theme="dark"] .mermaid-diagram[data-mermaid-state="error"] { color: #f
   display: grid;
   place-items: center;
   justify-self: end;
-  min-inline-size: 4.5rem;
-  margin: 0.22rem 0.8rem;
+  min-inline-size: 3.4rem;
+  margin: 0.22rem 0.3rem;
   padding: 0.2rem 0.35rem;
   color: var(--theme-muted);
   background: transparent;
@@ -318,43 +372,55 @@ html[data-theme="dark"] .mermaid-diagram[data-mermaid-state="error"] { color: #f
   .code-copy { transition: none; }
 }
 .code-scroll {
-  --code-padding-block: 0.4rem;
-  --code-hover-bg: color-mix(in srgb, var(--theme-text) 9%, transparent);
-  display: flex;
+  --code-padding-block: 0.45rem;
+  --code-hover-bg: color-mix(in srgb, var(--theme-text) 12%, transparent);
   min-inline-size: 0;
   min-block-size: 0;
+  padding-block: var(--code-padding-block);
   overflow-x: auto;
   overflow-y: hidden;
   font: 0.9rem / 1.5rem var(--mono);
-  background: linear-gradient(var(--code-hover-bg), var(--code-hover-bg))
-    0 var(--code-hover-line-top, -1lh) / 100% 1lh no-repeat;
 }
-.line-numbers {
-  flex: 0 0 auto;
-  padding: var(--code-padding-block) 0.4rem;
-  color: var(--theme-muted);
-  border-right: 1px solid var(--theme-pre-border);
-  text-align: right;
-  user-select: none;
-}
-.line-number { display: block; }
-.line-number[data-active] { color: var(--theme-heading); }
 .code-scroll pre.code-pre {
-  flex: 1 1 auto;
-  min-width: max-content;
+  counter-reset: code-line;
+  width: max-content;
+  min-width: 100%;
   margin: 0;
-  padding: var(--code-padding-block) 1.1rem;
+  padding: 0;
   background: transparent;
   border: 0;
   overflow: visible;
   font: inherit;
   tab-size: 2;
 }
+.code-pre .line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding-inline-end: 1.1rem;
+}
+/* Fixed-width CSS counter gutter: line numbers never resize code, and generated content never enters copy selection. */
+.code-pre .line::before {
+  counter-increment: code-line;
+  content: counter(code-line);
+  display: inline-block;
+  width: 2.8rem;
+  padding-inline: 0.5rem 0.7rem;
+  margin-inline-end: 0.6rem;
+  border-inline-end: 1px solid var(--theme-pre-border);
+  color: var(--theme-muted);
+  text-align: end;
+  user-select: none;
+}
+.code-pre .line:hover { background-color: var(--code-hover-bg); }
+.code-pre .line:hover::before { color: var(--theme-heading); }
 .code-scroll pre.code-pre code {
   background: transparent;
   font: inherit;
   font-variant-ligatures: contextual;
 }
+.code-pre code span { color: var(--shiki-light, inherit); }
+html[data-theme="dark"] .code-pre code span { color: var(--shiki-dark, var(--shiki-light, inherit)); }
 
 .footnote-ref { padding-inline: 0.12em; line-height: 0; }
 .footnotes-endnotes > ol { list-style: none; padding-inline-start: 0; margin-block: 0; }

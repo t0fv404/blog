@@ -1,6 +1,7 @@
 ---
 import type { PostGroup } from "@server/groups";
 import PostCover from "./PostCover.astro";
+import { transitionNameForUrl } from "@server/posts";
 
 interface Props { group: PostGroup; showCategory?: boolean }
 const { group, showCategory = true } = Astro.props;
@@ -11,7 +12,7 @@ const { group, showCategory = true } = Astro.props;
       <a class="post-entry" href={post.url}>
         <time datetime={post.date}>{post.date}</time>
         <span>
-          <strong data-card-title>{post.title}</strong>
+          <strong data-card-title transition:name={transitionNameForUrl(post.url)}>{post.title}</strong>
           {post.description && <small>{post.description}</small>}
           {post.cover && <PostCover src={post.cover} alt={post.coverAlt} />}
         </span>

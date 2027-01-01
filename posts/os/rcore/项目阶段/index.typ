@@ -65,9 +65,9 @@ Cargo 首先根据 .cargo/config.toml 的 xtask 别名，也就是 tg-xtask 启�
 
 各类配置文件：
 - 命令快照 `tmp/axbuild/.arceos.toml`: 配置快照。
-- 构建配置 build-*.toml: 普通应用使用 `--config` 获取，可以使用 `defconfig <预设>` 导出到 `tmp/axbuild/config/<package>/build-<target>.toml`，并更新快照。
-- QEMU 运行配置 qemu-*.toml: 普通 arceos qemu 用 `--qemu-config`，其次用可继承的旧路径，最后回退到 `os/arceos/configs/qemu/qemu-<arch>.toml`。
-- 生成的 Cargo 配置 config-*-dynamic.toml: 普通 Rust std 路径生成在 `<Cargo target 目录>/axbuild/std/` 下，由底层 Cargo 用 `--config` 读取
+- 构建配置 `build-*.toml`: 普通应用使用 `--config` 获取，可以使用 `defconfig <预设>` 导出到 `tmp/axbuild/config/<package>/build-<target>.toml`，并更新快照。
+- QEMU 运行配置 `qemu-*.toml`: 普通 arceos qemu 用 `--qemu-config`，其次用可继承的旧路径，最后回退到 `os/arceos/configs/qemu/qemu-<arch>.toml`。
+- 生成的 Cargo 配置 `config-*-dynamic.toml`: 普通 Rust std 路径生成在 `<Cargo target 目录>/axbuild/std/` 下，由底层 Cargo 用 `--config` 读取
 
 ==== 参数转化
 

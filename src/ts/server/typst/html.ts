@@ -1,16 +1,23 @@
-import type { CheerioAPI } from "cheerio";
-import { load } from "cheerio";
+import { load, type CheerioAPI } from "cheerio";
+import { codeToHtml } from "shiki";
 import type { MarkdownHeading } from "astro";
+import { blog } from "../../../../site.config";
 import { markAstroImages } from "./images";
 
 type El = ReturnType<CheerioAPI>;
 const headingSelector = 'h1, h2, h3, h4, h5, h6, [role="heading"][aria-level]';
 const CALLOUT_SELECTOR = 'div[style^="border-inline-start:"]';
 const FEEDBACK = '<span class="copy-feedback" data-copy-label="copied" aria-hidden="true">Copied!</span><span class="copy-feedback" data-copy-label="error" aria-hidden="true">Failed</span>';
-const LINE_SCROLL = '<div class="code-scroll" data-code-scroll tabindex="0" aria-label="代码内容"></div>';
+const LINE_SCROLL = '<div class="code-scroll" tabindex="0" aria-label="代码内容"></div>';
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function mk($: CheerioAPI, html: string): El {
   return $(html).first();
+}
+
+function mkFold($: CheerioAPI, className = "", open = false) {
+  const details = mk($, `<details class="fold${className ? ` ${className}` : ""}"${open ? " open" : ""}><summary></summary><div class="fold-body"></div></details>`);
+  return { details, summary: details.children("summary"), body: details.children("div") };
 }
 
 // Static markup matching the .copy-control CSS contract (never built at runtime).
@@ -24,29 +31,58 @@ function copyControl($: CheerioAPI, className: string, ariaLabel: string, label:
   return btn;
 }
 
-function formatCodeBlocks($: CheerioAPI) {
+// Build-time Shiki highlighting via the official singleton shorthand (handles concurrent
+// language loading and embedded languages itself). defaultColor: false emits the same
+// --shiki-light / --shiki-dark variables consumed by article.css.
+const LANG_ALIASES: Record<string, string> = { conf: "ini", tab: "bash" };
+const PLAIN_LANGS = new Set(["text", "txt", "plain", "plaintext", ""]);
+
+async function highlightCodeHtml(source: string, lang: string) {
+  const plain = () => source.split("\n").map(l => `<span class="line">${escHtml(l)}</span>`).join("\n");
+  const lower = lang.trim().toLowerCase();
+  if (PLAIN_LANGS.has(lower)) return plain();
+  try {
+    const html = await codeToHtml(source, {
+      lang: LANG_ALIASES[lower] ?? lower,
+      themes: { light: "github-light", dark: "github-dark" },
+      defaultColor: false,
+    });
+    return load(html)("code").html() ?? plain();
+  } catch {
+    return plain(); // unknown language or highlighter failure: plain lines, never drop the article
+  }
+}
+
+async function formatCodeBlocks($: CheerioAPI) {
   for (const node of $("pre").toArray()) {
     const pre = $(node);
     const code = pre.find("code").first();
     const rawText = (code.length ? code : pre).text();
-    const lineCount = rawText.replace(/\r?\n$/, "").split(/\r?\n/).length;
     const lang = code.attr("data-lang") ?? "";
     const isMermaid = lang.toLowerCase() === "mermaid";
+    code.html(await highlightCodeHtml(rawText, lang));
 
-    const details = mk($, `<details class="fold"${isMermaid ? "" : " open"}><summary class="code-head"><span class="code-language"></span></summary><div class="fold-body">${LINE_SCROLL}</div></details>`);
-    details.children("summary").attr("aria-label", isMermaid ? "Mermaid 源码" : lang ? `${lang} 代码` : "代码内容")
-      .children("span").text(isMermaid ? "Mermaid · 源码" : lang);
-    const numbers = `<span class="line-numbers" aria-hidden="true" data-line-numbers data-copy-ignore data-pagefind-ignore>${Array.from({ length: lineCount }, (_, i) => `<span class="line-number">${i + 1}</span>`).join("")}</span>`;
-    const scroll = details.find(".code-scroll").append(mk($, numbers));
+    const { details, summary, body } = mkFold($, "", !isMermaid);
+    summary.addClass("code-head").attr({ "aria-label": isMermaid ? "Mermaid 源码" : lang ? `${lang} 代码` : "代码内容", "data-pagefind-ignore": "" });
+    summary.append(mk($, '<span class="code-language"></span>').text(isMermaid ? "Mermaid · 源码" : lang));
+    const codeScroll = mk($, LINE_SCROLL);
+    body.append(codeScroll);
 
     const frame = mk($, '<div data-code-scope></div>').addClass(isMermaid ? "mermaid-source fold-with-actions" : "code-frame fold-with-actions")
       .append(details, copyControl($, "code-copy fold-actions", "复制代码", "Copy", { "data-copy": "code" }));
     pre.addClass("code-pre");
     if (isMermaid) {
+      // Figure fold (default open) with PNG copy; source fold + source copy below stay independent.
       const diagram = mk($, '<div class="mermaid-diagram"></div>').attr("data-mermaid-source", rawText).text("正在渲染 Mermaid 图表…");
-      pre.replaceWith(mk($, '<div class="code-frame mermaid-frame"></div>').append(diagram, frame));
+      const fig = mkFold($, "mermaid-figure", true);
+      fig.summary.addClass("code-head").attr({ "aria-label": "Mermaid 图表（点击折叠或展开）", "data-pagefind-ignore": "" })
+        .append(mk($, '<span class="code-language"></span>').text("Mermaid 图表"));
+      fig.body.append(diagram);
+      const view = mk($, '<div class="mermaid-view fold-with-actions" data-mermaid-view></div>')
+        .append(fig.details, copyControl($, "code-copy mermaid-copy fold-actions", "复制 Mermaid 图片（PNG）", "Copy PNG", { "data-copy": "mermaid-image" }));
+      pre.replaceWith(mk($, '<div class="code-frame mermaid-frame"></div>').append(view, frame));
     } else pre.replaceWith(frame);
-    scroll.append(pre);
+    codeScroll.append(pre);
   }
 }
 
@@ -96,10 +132,11 @@ function formatMedia($: CheerioAPI) {
     const number = ++counters[kind];
     if (isFigure && kind !== "figure" && element.attr("id")) figureNumbers.set(element.attr("id")!, number);
 
-    const details = mk($, '<details class="fold content-disclosure" open><summary><span class="disclosure-label"></span></summary><div class="fold-body disclosure-body"></div></details>');
-    details.find(".disclosure-label").text(`${labels[kind]}${number}：`);
+    const { details, summary, body } = mkFold($, "content-disclosure", true);
+    summary.append(mk($, '<span class="disclosure-label"></span>').text(`${labels[kind]}${number}：`));
+    body.addClass("disclosure-body");
     media.replaceWith(details);
-    details.children("div").append(media);
+    body.append(media);
   }
 
   for (const linkNode of $('.figure-ref > a[href^="#"]').toArray()) {
@@ -128,11 +165,20 @@ function formatMedia($: CheerioAPI) {
   }
 }
 
+// Give each content image its own local horizontal scroll container (caption stays outside).
+function wrapImageScrolls($: CheerioAPI) {
+  for (const node of $("img").toArray()) {
+    const img = $(node);
+    if (img.closest(".callout, .table-scroll, .img-scroll, .mermaid-diagram, .footnotes-endnotes").length) continue;
+    img.wrap('<span class="img-scroll"></span>');
+  }
+}
+
 function formatEndnotes($: CheerioAPI) {
   $("section[role='doc-endnotes']").each((_, node) => {
     const section = $(node).addClass("footnotes-endnotes").attr("aria-label", "脚注");
     section.children("ol").removeAttr("style");
-    section.prepend("<h2>注释</h2>");
+    section.prepend(mk($, "<h2></h2>").text(blog.posts.footnotesHeading));
     section.children("ol").children("li").each((_, itemNode) => {
       const item = $(itemNode).addClass("footnote-endnote");
       const backlink = item.find("[role='doc-backlink']").first();
@@ -155,7 +201,7 @@ function formatEndnotes($: CheerioAPI) {
 }
 
 // Runs once per build. Emits native <details>/<button> HTML so browsers never build chrome.
-export function prepareTypstPage($: ReturnType<typeof load>, title: string) {
+export async function prepareTypstPage($: CheerioAPI, title: string) {
   const renderedTitle = $("[data-typst-title]").first();
   const richTitle = renderedTitle.html();
   renderedTitle.remove();
@@ -167,9 +213,10 @@ export function prepareTypstPage($: ReturnType<typeof load>, title: string) {
 
   formatEndnotes($);
   formatCallouts($);
-  formatCodeBlocks($);
+  await formatCodeBlocks($);
   formatMath($);
   formatMedia($);
+  wrapImageScrolls($);
   const imagePaths = markAstroImages($);
   $("img[src]:not([loading])").attr("loading", "lazy");
   $("img[src]:not([decoding])").attr("decoding", "async");
@@ -196,6 +243,11 @@ export function prepareTypstPage($: ReturnType<typeof load>, title: string) {
     }
     headings.push({ slug: id, text: heading.text().trim(), depth: Number(heading.attr("aria-level") ?? node.tagName[1]) });
   });
+  // Plain text content for full-text search (never raw .typ source or UI chrome).
+  const textRoot = $("body").clone();
+  textRoot.find("script, style, summary, button, [data-copy-ignore]").remove();
+  const searchText = textRoot.text().replace(/\s+/g, " ").trim();
+
   const styles = $("head style").toArray().map(element => $.html(element)).join("");
-  return { html: ($("body").html() ?? "") + styles, headings, imagePaths, titleHtml: titleHtml ?? undefined, titleId: mainId };
+  return { html: ($("body").html() ?? "") + styles, headings, imagePaths, searchText, titleHtml: titleHtml ?? undefined, titleId: mainId };
 }

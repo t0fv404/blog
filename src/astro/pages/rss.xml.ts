@@ -1,9 +1,7 @@
 import rss from "@astrojs/rss";
 import type { APIRoute } from "astro";
-import { blog } from "./site";
-import { getPostList } from "./posts";
-
-export const prerender = true;
+import { blog } from "../../../site.config";
+import { getPostList } from "@server/posts";
 
 export const GET: APIRoute = async (context) => {
   const posts = await getPostList();
@@ -14,7 +12,7 @@ export const GET: APIRoute = async (context) => {
     items: posts.map((post) => ({
       title: post.title,
       description: post.description,
-      pubDate: post.date ? new Date(`${post.date}T00:00:00Z`) : undefined,
+      pubDate: new Date(`${post.date}T00:00:00Z`),
       link: post.url,
     })),
   });

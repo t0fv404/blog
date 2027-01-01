@@ -2,7 +2,7 @@
 import { ClientRouter } from "astro:transitions";
 import SiteHeader from "@components/SiteHeader.astro";
 import Icon from "@components/Icon.astro";
-import { blog, themeInitScript } from "@server/site";
+import { blog } from "../../../site.config";
 import "../../css/base.css";
 import "../../css/components.css";
 import "../../css/article.css";
@@ -18,16 +18,24 @@ const pageTitle = title ? `${title} | ${blog.title}` : blog.title;
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content="Astro + Typst" />
     <meta name="description" content={description || blog.description} />
+    <meta name="author" content={blog.author} />
     <link rel="icon" href={blog.favicon} />
     <link rel="alternate" type="application/rss+xml" title={`${blog.title} RSS`} href="/rss.xml" />
     <link rel="preload" href="/fonts/et-book-display-italic-old-style-figures.woff" as="font" type="font/woff" crossorigin />
     <title>{pageTitle}</title>
-    <script is:inline set:html={themeInitScript}></script>
+    <script is:inline define:vars={{ themeKey: blog.theme.storageKey, themeArea: blog.theme.storage }}>
+      (() => {
+        const root = document.documentElement;
+        let theme;
+        try { theme = window[themeArea].getItem(themeKey); } catch {}
+        root.dataset.theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      })();
+    </script>
     <ClientRouter />
   </head>
   <body>
-    <div data-pagefind-ignore><SiteHeader /></div>
-    <main class="site-main"><slot /></main>
+    <SiteHeader />
+    <main class="site-main" transition:animate="fade"><slot /></main>
     <footer class="site-footer" data-pagefind-ignore>
       <span>{blog.footer.copyright}</span>
       <span>Powered by <a class="footer-credit" href={blog.footer.credit.href}><Icon name="github" />{blog.footer.credit.label}</a></span>

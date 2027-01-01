@@ -4,7 +4,7 @@
 
 ## 运行
 
-安装 Node.js **22.12+**，然后运行：
+安装 Node.js **22.18+**（原生支持 `astro.config.mjs` 直接导入 `.ts` 配置），然后运行：
 
 ```sh
 npm ci           # 安装 Astro、Typst Node 编译器和 Pagefind
@@ -14,11 +14,31 @@ npm run build    # 生成 dist/，包括搜索索引
 npm run preview  # 预览构建产物
 ```
 
-## 编写文章
+## 配置
 
-每篇文章有一个目录，入口为 `index.typ`，例如，`posts/language/demo/index.typ` 对应 `/posts/language/demo/`。若文章编译失败自动跳过。
+站点配置集中在根目录的 **`site.config.ts`**（纯数据文件）：
+
+- 站点 URL、标题、描述、作者、`lang`、favicon、顶部导航、页脚版权与链接
+- 主题存储（`localStorage` / `sessionStorage` 与键名）
+- 内容目录（`posts`、`src/typst`）、默认分类、置顶/脚注标题文案、正文图片最大宽度
+- 发布防呆开关 `posts.failOnBuildError`
+
+其他外观/排版文件：
+
+- `src/css/base.css`：样式
+- `src/typst/site.typ`：Typst 模板默认参数与排版规则
+- `src/astro/content.config.ts`：文章/页面 frontmatter 的 Zod 字段校验规则
+- `astro.config.mjs`：Astro 构建配置
+- `assets/`：原样复制到网站根目录的静态文件
+
+## 编写与发布文章
+
+- **正式文章**：放在 `posts/<分类或目录>/<名字>/index.typ`，使用 `template` 模板并填写 `date`。对应网址 `/posts/<分类或目录>/<名字>/`。
+- **独立页面**：放在 `posts/<名字>.typ`（根级 `.typ`），同样使用 `template`，对应网址 `/<名字>/`（如 `about.typ` → `/about/`）。
+- **草稿**：不写 `date`，或者不套 `template`，构建时会自动跳过、不发布。
 
 文章模板：
+
 ```typ
 #import "/src/typst/site.typ": template
 

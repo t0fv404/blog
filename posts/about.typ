@@ -12,8 +12,8 @@
 
 == 联系方式
 
-- email: t0fv404\@outlook.com
-- github: https://github.com/t0fv404
+- email󰇮: t0fv404\@outlook.com
+- github󰊤: https://github.com/t0fv404
 
 == 友链
 

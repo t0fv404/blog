@@ -194,7 +194,7 @@ html[data-theme="dark"] .search-results mark { background: color-mix(in srgb, #d
   font-size: 0.95rem;
   letter-spacing: 0.08em;
 }
-.toc-list { position: relative; padding-left: 0.35rem; }
+.toc-list { position: relative; padding-left: 1rem; }
 .toc-rail {
   position: absolute;
   top: 0.35rem;
@@ -216,7 +216,7 @@ html[data-theme="dark"] .search-results mark { background: color-mix(in srgb, #d
   transition: transform 100ms linear;
 }
 .toc-top {
-  margin: 1.4rem 0 0 1.15rem;
+  margin: 1.4rem 0 0 1rem;
   padding: 0.3rem 0;
   color: var(--theme-muted);
   font: inherit;
@@ -271,8 +271,6 @@ html[data-theme="dark"] .search-results mark { background: color-mix(in srgb, #d
   padding: 0;
   color: var(--theme-muted);
 }
-.heading-tree .heading-disclosure::before { width: 5px; height: 6px; opacity: 0.65; }
-.toc .heading-row { grid-template-columns: 0.8rem minmax(0, 1fr); }
 .heading-tree .heading-row > a:hover { color: var(--theme-heading); transform: translateX(2px); }
 .heading-tree .heading-row > a[aria-current="location"] { color: var(--theme-heading); font-weight: 700; }
 .toc-inline .heading-row > a { padding-block: 0.32rem; }

@@ -14,15 +14,16 @@ interface Props {
   category?: string;
   headings: Heading[];
   pagefindBody?: boolean;
+  titleTransition?: string;
 }
 
-const { title, titleHtml, titleId = "heading-0", description = "", date, modified, category, headings, pagefindBody = false } = Astro.props;
+const { title, titleHtml, titleId = "heading-0", description = "", date, modified, category, headings, pagefindBody = false, titleTransition } = Astro.props;
 const mainHeading = { slug: titleId, depth: 1, text: title };
 const tocBranches = headingTree([mainHeading, ...headings]);
 ---
 <BaseLayout {title} {description}>
   <article class="article-column" data-pagefind-body={pagefindBody ? true : undefined}>
-    <h1 id={mainHeading.slug} aria-label={titleHtml ? title : undefined}
+    <h1 id={mainHeading.slug} aria-label={titleHtml ? title : undefined} transition:name={titleTransition}
       data-pagefind-meta={pagefindBody ? "title[data-article-title]" : undefined} data-article-title={pagefindBody ? title : undefined}>
       <span class="article-title">{titleHtml ? <Fragment set:html={titleHtml} /> : title}</span>
     </h1>
