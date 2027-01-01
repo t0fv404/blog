@@ -1,4 +1,5 @@
 import { refreshMermaid } from "./article";
+import { themeStorage } from "../server/site";
 
 const root = document.documentElement;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,7 +24,7 @@ export function onClick(event: MouseEvent): boolean {
   const next = root.dataset.theme === "dark" ? "light" : "dark";
   const apply = () => {
     root.dataset.theme = next;
-    try { sessionStorage.setItem("theme-preference", next); } catch {}
+    try { window[themeStorage.area].setItem(themeStorage.key, next); } catch {}
     syncThemeButton();
   };
   if (reducedMotion() || !document.startViewTransition) {

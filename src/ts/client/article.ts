@@ -8,7 +8,7 @@ let activeLine: Element | undefined;
 let activeScroll: HTMLElement | undefined;
 
 function clearLineHover() {
-  activeLine?.classList.remove("is-active");
+  activeLine?.removeAttribute("data-active");
   activeLine = undefined;
   activeScroll?.style.removeProperty("--code-hover-line-top");
   activeScroll = undefined;
@@ -16,28 +16,27 @@ function clearLineHover() {
 
 export function onPointerMove(event: PointerEvent) {
   if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
-  const scroll = event.target.closest<HTMLElement>(".code-scroll");
+  const scroll = event.target.closest<HTMLElement>("[data-code-scroll]");
   if (!scroll) { if (activeScroll) clearLineHover(); return; }
-  const gutter = scroll.querySelector(".line-numbers");
+  const gutter = scroll.querySelector("[data-line-numbers]");
   const first = gutter?.firstElementChild;
-  if (!first) return;
+  if (!gutter || !first) return;
   const { top, height } = first.getBoundingClientRect();
   const line = gutter.children[Math.floor((event.clientY - top) / height)];
   if (activeScroll && activeScroll !== scroll) clearLineHover();
-  activeLine?.classList.remove("is-active");
+  activeLine?.removeAttribute("data-active");
   activeScroll = scroll;
   activeLine = line;
   if (line) {
-    line.classList.add("is-active");
+    line.setAttribute("data-active", "");
     scroll.style.setProperty("--code-hover-line-top", `${line.getBoundingClientRect().top - scroll.getBoundingClientRect().top}px`);
   } else scroll.style.removeProperty("--code-hover-line-top");
 }
 
 export function onPointerOut(event: PointerEvent) {
   const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest(".code-scroll") && !(event.relatedTarget instanceof Node && target.closest(".code-scroll")?.contains(event.relatedTarget))) {
-    clearLineHover();
-  }
+  const scroll = target?.closest("[data-code-scroll]");
+  if (scroll && !(event.relatedTarget instanceof Node && scroll.contains(event.relatedTarget))) clearLineHover();
 }
 
 // --- Footnote hover preview ---
@@ -47,24 +46,22 @@ const cancelHide = () => window.clearTimeout(hideTimer);
 const scheduleHide = () => {
   cancelHide();
   hideTimer = window.setTimeout(() => {
-    const preview = document.querySelector<HTMLElement>(".footnote-preview");
+    const preview = document.querySelector<HTMLElement>("[data-footnote-preview]");
     if (!activeRef?.isConnected || (!activeRef.matches(":hover, :focus-visible") && !preview?.matches(":hover, :focus-within"))) closePreview();
   }, 140);
 };
 export function closePreview() {
   cancelHide();
   activeRef = undefined;
-  const preview = document.querySelector<HTMLElement>(".footnote-preview");
-  if (preview) {
-    preview.inert = true;
-    preview.classList.remove("is-open");
-  }
+  const preview = document.querySelector<HTMLElement>("[data-footnote-preview]");
+  if (preview?.matches(":popover-open")) preview.hidePopover();
 }
 
 export function positionPreview() {
-  const preview = document.querySelector<HTMLElement>(".footnote-preview");
-  if (!preview || !preview.classList.contains("is-open") || !activeRef) return;
+  const preview = document.querySelector<HTMLElement>("[data-footnote-preview]");
+  if (!preview || !activeRef) return;
   if (!activeRef.isConnected || !preview.isConnected) { closePreview(); return; }
+  if (!preview.matches(":popover-open")) preview.showPopover();
   const ref = activeRef.getBoundingClientRect();
   if (ref.bottom <= 0 || ref.top >= innerHeight) { closePreview(); return; }
   const width = preview.offsetWidth, height = preview.offsetHeight, edge = 12, gap = 7;
@@ -76,20 +73,19 @@ export function positionPreview() {
 
 function showPreview(ref: HTMLAnchorElement) {
   cancelHide();
-  if (activeRef === ref && document.querySelector(".footnote-preview.is-open")) return;
+  const preview = document.querySelector<HTMLElement>("[data-footnote-preview]");
+  if (!preview) return;
+  if (activeRef === ref && preview.matches(":popover-open")) return;
   const article = ref.closest(".article-body") ?? document;
   const id = ref.hash.slice(1);
   const note = id && article.querySelector<HTMLElement>(`#${CSS.escape(id)} > .footnote-body`);
-  const preview = document.querySelector<HTMLElement>(".footnote-preview");
-  if (!note || !preview) return;
+  if (!note) return;
   activeRef = ref;
   const content = note.cloneNode(true) as HTMLElement;
   content.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
   // Skip copy-only chrome in cloned previews (CSS also hides table copy buttons here).
   preview.replaceChildren(content);
   positionPreview();
-  preview.inert = false;
-  preview.classList.add("is-open");
 }
 
 function refFromEvent(event: Event): HTMLAnchorElement | null {
@@ -101,14 +97,14 @@ function refFromEvent(event: Event): HTMLAnchorElement | null {
 }
 
 export function onPointerOver(event: PointerEvent) {
-  if (event.target instanceof Element && event.target.closest(".footnote-preview")) { cancelHide(); return; }
+  if (event.target instanceof Element && event.target.closest("[data-footnote-preview]")) { cancelHide(); return; }
   const ref = refFromEvent(event);
   if (ref) showPreview(ref);
 }
 export function onPointerOutFootnote(event: PointerEvent) {
   if (!(event.target instanceof Element)) return;
   const inRef = event.target.closest(".footnote-ref-link");
-  const inPreview = event.target.closest(".footnote-preview");
+  const inPreview = event.target.closest("[data-footnote-preview]");
   if (!inRef && !inPreview) return;
   if (event.relatedTarget instanceof Node && (inRef ? inRef : inPreview)?.contains(event.relatedTarget)) return;
   scheduleHide();
@@ -167,11 +163,11 @@ async function renderMermaid(container: HTMLElement) {
     if (!current()) return;
     container.innerHTML = result.svg;
     result.bindFunctions?.(container);
-    container.classList.remove("is-error");
+    delete container.dataset.mermaidState;
     container.removeAttribute("role");
   } catch (error) {
     if (!current()) return;
-    container.classList.add("is-error");
+    container.dataset.mermaidState = "error";
     container.setAttribute("role", "status");
     container.textContent = `Mermaid 渲染失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {

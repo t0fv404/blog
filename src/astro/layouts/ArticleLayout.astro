@@ -1,7 +1,8 @@
 ---
 import BaseLayout from "./BaseLayout.astro";
 import ReadingTools from "@components/ReadingTools.astro";
-import type { Heading } from "@server/headings";
+import HeadingTree from "@components/HeadingTree.astro";
+import { headingTree, type Heading } from "@server/headings";
 
 interface Props {
   title: string;
@@ -17,6 +18,7 @@ interface Props {
 
 const { title, titleHtml, titleId = "heading-0", description = "", date, modified, category, headings, pagefindBody = false } = Astro.props;
 const mainHeading = { slug: titleId, depth: 1, text: title };
+const tocBranches = headingTree([mainHeading, ...headings]);
 ---
 <BaseLayout {title} {description}>
   <article class="article-column" data-pagefind-body={pagefindBody ? true : undefined}>
@@ -25,8 +27,12 @@ const mainHeading = { slug: titleId, depth: 1, text: title };
       <span class="article-title">{titleHtml ? <Fragment set:html={titleHtml} /> : title}</span>
     </h1>
     {(date || category || modified) && <div class="page-meta">{date && <time datetime={date}>{date}</time>}{category && <span> · {category}</span>}{modified && <span> · 更新于 {modified}</span>}</div>}
+    <details class="toc-inline fold" data-pagefind-ignore>
+      <summary>目录</summary>
+      <div class="fold-body"><div class="heading-tree" data-toc-tree><HeadingTree branches={tocBranches} /></div></div>
+    </details>
     <div class="article-body"><slot /></div>
   </article>
-  <aside slot="reading-tools" class="article-body footnote-preview" aria-label="脚注预览" inert></aside>
-  <ReadingTools slot="reading-tools" headings={[mainHeading, ...headings]} />
+  <ReadingTools branches={tocBranches} />
+  <aside class="article-body footnote-preview" data-footnote-preview aria-label="脚注预览" popover="manual"></aside>
 </BaseLayout>

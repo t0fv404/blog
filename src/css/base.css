@@ -47,18 +47,28 @@ table th, table thead td { background: var(--theme-table-header-bg); }
 table tbody tr:nth-child(even) { background: var(--theme-table-row-even); }
 table tbody tr:hover { background: var(--theme-table-row-hover); }
 
-/* Tufte display italic for ASCII runs in headings; CJK falls through to serif. */
+/* Space-only embedded face: keeps U+0020 advance at 0.25em regardless of system fontconfig. */
 @font-face {
-  font-family: "ET Book Heading";
-  src: url("/fonts/et-book-display-italic-old-style-figures.woff") format("woff");
-  font-style: normal;
+  font-family: "SpaceGuard";
+  src: url("data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMk77XEwAAACsAAAATmNtYXAADABzAAAA/AAAADRnbHlmAAAAAAAAATAAAAAUaGVhZF8eQOUAAAFEAAAANmhoZWEDIgA1AAABfAAAACRobXR4AfQAAAAAAaAAAAAIbG9jYQAKAAUAAAGoAAAABm1heHAAAwAAAAABsAAAACBuYW1lAfMGIQAAAdAAAAAmcG9zdP+4ADIAAAH4AAAAIAAAAPoBkAAFAAACigJYAAAAjAKKAlgAAAHgADEBAgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAABTUEFDAEAAIAAgAyD/OAAAAyAAyAAAAAAAAgADAAEAAAAUAAAAAwAAABQABAAgAAAABAAEAAEAAAAg//8AAAAg////4QABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAA7sVUNXw889QALA+gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAIAAAAAAAAAAQAAAyD/OAAAAPoAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAIA+gAAAPoAAAAAAAUACgAAAAEAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABIAAwABBAkAAQAUAAAAUwBwAGEAYwBlAEcAdQBhAHIAZAAAAAMAAAAAAAD/tQAyAAAAAAAAAAAAAAAAAAAAAAAAAAA=") format("truetype");
   font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0020;
+}
+
+/* Tufte display italic for heading letters/digits; spaces/punctuation use normal serif metrics. */
+@font-face {
+  font-family: "ET Book Display";
+  src: url("/fonts/et-book-display-italic-old-style-figures.woff") format("woff");
+  font-style: italic;
+  font-weight: 400;
   font-display: swap;
-  unicode-range: U+0020-007E;
+  unicode-range: U+0030-0039, U+0041-005A, U+0061-007A;
 }
 
 :root {
-  font-size: 12pt;
+  font-size: 100%;
   --article-width: min(60rem, calc(100vw - 3rem));
   --nav-width: min(66rem, calc(100vw - 3rem));
   --control: 3rem;
@@ -79,7 +89,7 @@ body {
   min-height: 100vh;
   margin: 0;
   overflow-x: clip;
-  font-family: serif;
+  font-family: "SpaceGuard", serif;
   line-height: 1.6;
 }
 
@@ -98,7 +108,7 @@ body {
 
 h1, h2, h3, h4, h5, h6 { font-weight: 700; line-height: 1.28; }
 h1, h2, h3, h4, h5, h6, [data-card-title] {
-  font-family: "ET Book Heading", Georgia, serif;
+  font-family: "ET Book Display", "SpaceGuard", serif;
 }
 h1 { font-size: clamp(1.8rem, 1.7rem + 0.4vw, 2.1rem); margin: 0 0 0.7em; }
 h2 { font-size: clamp(1.72rem, 1.58rem + 0.55vw, 1.95rem); margin: 1.1em 0 0.38em; }
@@ -112,12 +122,14 @@ img, svg { max-width: 100%; height: auto; }
 .site-footer {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.75rem 1.5rem;
   width: var(--article-width);
   margin: 0 auto;
   padding: 1.5rem 0 3rem;
   color: var(--theme-muted);
   font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 @media (max-width: 760px) {
@@ -192,4 +204,12 @@ img, svg { max-width: 100%; height: auto; }
   .post-entry small { font-size: 0.95rem; }
   .post-entry time { grid-area: 2 / 1; font-size: 0.875rem; white-space: nowrap; }
   .post-entry em { grid-area: 2 / 2; font-size: 0.875rem; overflow-wrap: anywhere; }
+}
+
+.site-footer .footer-credit svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.12em;
 }

@@ -51,22 +51,41 @@ export function typstLoader(kind: "posts" | "pages", titles: Record<string, stri
       const compiler = NodeCompiler.create({ workspace: project });
       await mkdir(cache, { recursive: true });
 
-      // Hash shared templates (src/typst), non-entry includes (e.g. diy.typ) and our
-      // HTML adapters so cached digest hits never reuse stale HTML.
-      async function computeShared() {
-        const templateFiles = (await Array.fromAsync(glob("src/typst/**/*.typ", { cwd: project }))).map(rel => slash(rel));
-        const includeFiles = (await Array.fromAsync(glob("**/*.typ", { cwd: directory }))).map(rel => slash(rel)).filter(rel => !isEntry(rel));
-        const rels = [...templateFiles.map(rel => join(project, rel)), ...includeFiles.map(rel => join(directory, rel))].sort();
-        const inputs = await Promise.all([
-          ...rels.map(f => readFile(f, "utf8")),
-          readFile(join(project, "src/ts/server/typst/html.ts"), "utf8"),
-          readFile(join(project, "src/ts/server/typst/images.ts"), "utf8"),
-        ]);
+      // Templates (src/typst + HTML adapters) are hashed globally; sibling include
+      // files (.typ files next to entries, never other entries themselves) are hashed
+      // per folder so editing one article's diy.typ never invalidates other articles.
+      async function hashFiles(files: string[]) {
+        const inputs = await Promise.all(files.map(f => readFile(f, "utf8").catch(() => "")));
         return generateDigest(inputs.join("\u0000"));
       }
-      let shared = await computeShared();
+      async function computeTemplateDigest() {
+        const templateFiles = (await Array.fromAsync(glob("src/typst/**/*.typ", { cwd: project }))).map(rel => slash(rel)).sort();
+        return hashFiles([
+          ...templateFiles.map(rel => join(project, rel)),
+          join(project, "src/ts/server/typst/html.ts"),
+          join(project, "src/ts/server/typst/images.ts"),
+        ]);
+      }
+      async function entryIncludeDigest(entry: string, cache: Map<string, Promise<string>>) {
+        const parts: string[] = [];
+        // Stop before ".": root posts/*.typ files are page entries, never post includes.
+        for (let dir = posix.dirname(entry); dir !== "."; dir = posix.dirname(dir)) {
+          let pending = cache.get(dir);
+          if (!pending) {
+            pending = (async () => {
+              const names = (await Array.fromAsync(glob("*.typ", { cwd: join(directory, dir) }))).filter(name => name !== "index.typ").sort();
+              return hashFiles(names.map(name => join(directory, dir, name)));
+            })();
+            cache.set(dir, pending);
+          }
+          parts.push(await pending);
+        }
+        return parts.join(":");
+      }
+      let templateDigest = await computeTemplateDigest();
 
       async function runSync(only?: string[], force = false) {
+        const includeCache = new Map<string, Promise<string>>();
         const stale = only ? undefined : new Set(store.keys());
         const targets = only ?? (await Array.fromAsync(glob(isPost ? "**/index.typ" : "*.typ", { cwd: directory }))).sort();
         for (const entry of targets) {
@@ -77,7 +96,7 @@ export function typstLoader(kind: "posts" | "pages", titles: Record<string, stri
           const relFilePath = slash(relative(project, file));
           const sourceText = await readFile(file, "utf8").catch(() => undefined);
           if (sourceText === undefined) { store.delete(id); continue; }
-          const sourceDigest = generateDigest(shared + sourceText);
+          const sourceDigest = generateDigest(`${templateDigest}:${await entryIncludeDigest(entry, includeCache)}:${sourceText}`);
           const existing = store.get(id);
           if (!force && existing?.rendered?.metadata?.sourceDigest === sourceDigest && existing.filePath === relFilePath) continue;
           try {
@@ -85,7 +104,7 @@ export function typstLoader(kind: "posts" | "pages", titles: Record<string, stri
             const doc = compiled.result;
             if (!doc) throw compiled.takeError() ?? new Error("Typst did not produce a document");
             const [raw] = compiler.query(doc, { selector: "<blog-entry>", field: "value" }) as Record<string, unknown>[];
-            if (isPost && raw?.date == null) { store.delete(id); continue; } // undated note = draft
+            if (isPost && raw?.date == null) { store.delete(id); continue; } // undated note = draft (skip HTML/image export)
             const html = compiler.html(doc);
             if (!html) throw new Error("Typst did not produce HTML");
             const $ = load(extractTypstImages(html, cache, cacheRel, posix.dirname(relFilePath)));
@@ -130,16 +149,27 @@ export function typstLoader(kind: "posts" | "pages", titles: Record<string, stri
       watcher.add(directory).add(templateDir).on("all", (event, path) => {
         if (!["add", "change", "unlink"].includes(event)) return;
         const inTemplate = !outside(relative(templateDir, path));
-        const entry = slash(relative(directory, path));
         const inDirectory = !outside(relative(directory, path));
         if (!inTemplate && !inDirectory) return;
-        if (!inTemplate && isEntry(entry)) {
-          if (event === "unlink") enqueue(async () => { const id = entryId(entry); if (id) store.delete(id); });
-          else enqueue(() => runSync([entry], false));
-        } else {
-          const force = !path.endsWith(".typ");
-          enqueue(async () => { shared = await computeShared(); await runSync(undefined, force); });
+        if (inTemplate) {
+          enqueue(async () => { templateDigest = await computeTemplateDigest(); await runSync(); });
+          return;
         }
+        const rel = slash(relative(directory, path));
+        const nested = rel.includes("/");
+        if (isPost ? !nested : nested) return; // posts owns subfolders; pages owns root posts/*.typ
+        if (isEntry(rel)) {
+          if (event === "unlink") enqueue(async () => { const id = entryId(rel); if (id) store.delete(id); });
+          else enqueue(() => runSync([rel], false));
+          return;
+        }
+        // Non-entry sibling file (diy.typ, image): recompile only the owning entry's folder
+        // (include digests make unaffected entries skip instantly).
+        const force = !rel.endsWith(".typ");
+        let ownerDir = posix.dirname(rel);
+        while (ownerDir !== "." && !existsSync(join(directory, ownerDir, "index.typ"))) ownerDir = posix.dirname(ownerDir);
+        const only = ownerDir !== "." ? [`${ownerDir}/index.typ`] : undefined;
+        enqueue(() => runSync(only, force));
       });
     },
   };

@@ -4,9 +4,25 @@
 type TableFormat = "tsv" | "markdown" | "html";
 const timers = new WeakMap<HTMLElement, number>();
 
-function writeText(value: string) {
-  if (!navigator.clipboard?.writeText) return Promise.reject(new Error("Clipboard API unavailable"));
-  return navigator.clipboard.writeText(value);
+// Uses the async Clipboard API when allowed and falls back to execCommand on HTTP origins.
+async function writeText(value: string) {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(value); return; } catch {}
+  }
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.readOnly = true;
+  area.style.cssText = "position:fixed;inset-inline-start:-9999px;top:0;opacity:0";
+  document.body.append(area);
+  area.select();
+  area.setSelectionRange(0, value.length);
+  try {
+    // Legacy fallback for non-secure HTTP origins (typed explicitly to silence deprecation hint).
+    const legacy = document as unknown as { execCommand(command: string): boolean };
+    if (!legacy.execCommand("copy")) throw new Error("Copy command rejected");
+  } finally {
+    area.remove();
+  }
 }
 
 function announce(message: string) {
@@ -27,20 +43,19 @@ async function runCopy(control: HTMLElement, feedback: HTMLElement, name: string
     feedback.dataset.copyState = "error";
     announce(`${name}：无法复制`);
   }
-  if (control.classList.contains("rss-button")) {
-    control.setAttribute("aria-label", feedback.dataset.copyState === "copied" ? "RSS 地址已复制" : "无法复制 RSS 地址");
-  }
+  const isRss = control.dataset.copy === "rss";
+  if (isRss) control.setAttribute("aria-label", feedback.dataset.copyState === "copied" ? "RSS 地址已复制" : "无法复制 RSS 地址");
   timers.set(control, window.setTimeout(() => {
     feedback.dataset.copyState = "idle";
-    if (control.classList.contains("rss-button")) control.setAttribute("aria-label", "复制 RSS 地址");
-  }, control.classList.contains("rss-button") ? 1600 : 1400));
+    if (isRss) control.setAttribute("aria-label", "复制 RSS 地址");
+  }, isRss ? 1600 : 1400));
 }
 
 function cellText(cell: HTMLTableCellElement) {
   const parts: string[] = [];
   const read = (node: Node) => {
     if (node instanceof Text) { parts.push(node.data.replace(/[ \t\r\n\f]+/g, " ")); return; }
-    if (!(node instanceof Element) || node.matches("script, style, button, [hidden], .copy-feedback, .math-copy-hint, .table-copy-actions, .code-head, .line-numbers")) return;
+    if (!(node instanceof Element) || node.matches("script, style, summary, button, [hidden], [data-copy-ignore]")) return;
     if (node.matches("br, pre")) { parts.push(node.matches("pre") ? `\n${node.textContent ?? ""}\n` : "\n"); return; }
     const block = node.matches("p, div, li, blockquote, h1, h2, h3, h4, h5, h6");
     if (block) parts.push("\n");
@@ -87,25 +102,26 @@ export function tableToMarkdown(values: string[][], table: HTMLTableElement) {
 
 function tableToHtml(table: HTMLTableElement) {
   const copy = table.cloneNode(true) as HTMLTableElement;
-  copy.querySelectorAll(".copy-feedback, .math-copy-hint, .table-copy-actions, .code-head, .code-copy, .line-numbers").forEach(el => el.remove());
+  copy.querySelectorAll("summary, button, [data-copy-ignore]").forEach(el => el.remove());
   copy.querySelectorAll<HTMLAnchorElement>("a[href]").forEach(link => { link.href = link.href; });
   copy.querySelectorAll<HTMLImageElement>("img[src]").forEach(image => { image.src = image.src; });
   return copy.outerHTML;
 }
 
 async function copyTable(table: HTMLTableElement, format: TableFormat) {
-  const clipboard = navigator.clipboard;
-  if (!clipboard) throw new Error("Clipboard API unavailable");
   const values = tableValues(table);
-  if (format === "markdown") await clipboard.writeText(tableToMarkdown(values, table));
-  else if (format === "tsv") await clipboard.writeText(tableToTsv(values));
-  else {
-    if (typeof ClipboardItem === "undefined" || !clipboard.write) throw new Error("Rich clipboard unavailable");
-    await clipboard.write([new ClipboardItem({
-      "text/html": new Blob([tableToHtml(table)], { type: "text/html" }),
-      "text/plain": new Blob([tableToTsv(values)], { type: "text/plain" }),
-    })]);
+  if (format === "markdown") return writeText(tableToMarkdown(values, table));
+  if (format === "tsv") return writeText(tableToTsv(values));
+  if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([tableToHtml(table)], { type: "text/html" }),
+        "text/plain": new Blob([tableToTsv(values)], { type: "text/plain" }),
+      })]);
+      return;
+    } catch {}
   }
+  await writeText(tableToTsv(values)); // Rich clipboard unavailable (e.g. plain HTTP): degrade to TSV text.
 }
 
 // Returns true when the click belonged to a copy control.
@@ -114,24 +130,24 @@ export function onClick(event: MouseEvent): boolean {
   const target = event.target instanceof Element ? event.target : null;
   const tableBtn = target?.closest<HTMLElement>("[data-copy-table]");
   if (tableBtn) {
-    const host = tableBtn.closest(".table-disclosure") ?? tableBtn.parentElement;
-    const table = host?.querySelector<HTMLTableElement>("table");
+    const id = tableBtn.closest<HTMLElement>("[data-table-for]")?.dataset.tableFor;
+    const table = id !== undefined ? document.querySelector<HTMLTableElement>(`table[data-table-id="${CSS.escape(id)}"]`) : null;
     if (!table) return true;
     const format = (tableBtn.dataset.copyTable || "tsv") as TableFormat;
     void runCopy(tableBtn, tableBtn, `Copy ${format.toUpperCase()}`, () => copyTable(table, format));
     return true;
   }
-  const mathControl = target?.closest<HTMLElement>(".math-copy");
+  const mathControl = target?.closest<HTMLElement>('[data-copy="math"]');
   if (mathControl) {
     const math = mathControl.querySelector("math");
-    const feedback = mathControl.querySelector<HTMLElement>(".math-copy-hint") ?? mathControl;
+    const feedback = mathControl.querySelector<HTMLElement>("[data-copy-state]") ?? mathControl;
     if (math) void runCopy(mathControl, feedback, "复制 MathML", () => writeText(new XMLSerializer().serializeToString(math)));
     return true;
   }
   const button = target?.closest<HTMLElement>("[data-copy]");
   if (!button) return false;
   if (button.dataset.copy === "code") {
-    const text = button.closest(".code-frame")?.querySelector("pre")?.textContent ?? "";
+    const text = button.closest("[data-code-scope]")?.querySelector("pre")?.textContent ?? "";
     void runCopy(button, button, "复制代码", () => writeText(text));
     return true;
   }
@@ -145,9 +161,9 @@ export function onClick(event: MouseEvent): boolean {
 export function onKeyDown(event: KeyboardEvent) {
   if (event.key !== "Enter" && event.key !== " ") return;
   const target = event.target;
-  if (!(target instanceof HTMLElement) || !target.classList.contains("math-copy") || target.classList.contains("math-copy-hint")) return;
+  if (!(target instanceof HTMLElement) || target.dataset.copy !== "math") return;
   event.preventDefault();
   const math = target.querySelector("math");
-  const feedback = target.querySelector<HTMLElement>(".math-copy-hint") ?? target;
+  const feedback = target.querySelector<HTMLElement>("[data-copy-state]") ?? target;
   if (math) void runCopy(target, feedback, "复制 MathML", () => writeText(new XMLSerializer().serializeToString(math)));
 }

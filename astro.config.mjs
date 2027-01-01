@@ -8,6 +8,10 @@ export default defineConfig({
   output: "static",
   prefetch: false,
   trailingSlash: "always",
+  vite: {
+    // Mermaid is imported lazily; pre-bundle it so dev never re-optimizes and reloads mid-visit.
+    optimizeDeps: { include: ["mermaid"] },
+  },
   integrations: [{
     name: "blog-endpoints",
     hooks: {

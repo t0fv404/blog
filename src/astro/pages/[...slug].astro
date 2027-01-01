@@ -1,9 +1,15 @@
 ---
 import TypstPage from "@components/TypstPage.astro";
+import { getCollection } from "astro:content";
 import { getPosts } from "@server/posts";
 
 export async function getStaticPaths() {
-  return (await getPosts()).map(entry => ({ params: { slug: `posts/${entry.id}` }, props: { entry } }));
+  const posts = (await getPosts()).map(entry => ({ params: { slug: `posts/${entry.id}` }, props: { entry } }));
+  // about/404 have dedicated routes (including 404.html); every other top-level posts/<name>.typ maps to /<name>/.
+  const extraPages = (await getCollection("pages"))
+    .filter(entry => entry.id !== "about" && entry.id !== "404")
+    .map(entry => ({ params: { slug: entry.id }, props: { entry } }));
+  return [...posts, ...extraPages];
 }
 
 const { entry } = Astro.props;

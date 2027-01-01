@@ -11,12 +11,14 @@ navigation.initNavigation();
 
 document.addEventListener("click", event => navigation.onAnchorClickCapture(event), { capture: true });
 document.addEventListener("click", (event) => {
+  reading.onClick(event);
   if (theme.onClick(event) || copy.onClick(event)) return;
   if (!(event.target instanceof Element)) return;
-  if (event.target.closest(".page-jump-button")) { navigation.animateScrollToTop(); return; }
-  if (event.target.closest(".footnote-preview a")) article.closePreview();
+  if (event.target.closest("[data-scroll-edge]")) { navigation.toggleScrollEdge(); return; }
+  if (event.target.closest("[data-footnote-preview] a")) article.closePreview();
 });
 document.addEventListener("keydown", (event) => {
+  if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) reading.releasePin();
   copy.onKeyDown(event);
   article.onKeyDownEscape(event);
 });
@@ -40,19 +42,25 @@ document.addEventListener("input", event => withSearchForm(event, search.onSearc
 document.addEventListener("compositionend", event => withSearchForm(event, search.onSearchCompositionEnd));
 document.addEventListener("submit", search.onSearchSubmit);
 document.addEventListener("toggle", (event) => {
-  if (event instanceof ToggleEvent) {
-    reading.onToggle(event);
-    search.onToggle(event);
-  }
+  if (event instanceof ToggleEvent) search.onToggle(event);
 }, { capture: true });
 
+// Coalesce high-frequency scroll/resize events into one layout pass per animation frame.
+let framePending = false;
 const onScrollOrResize = () => {
-  reading.updateProgress();
-  article.positionPreview();
-  search.repositionOpen();
+  if (framePending) return;
+  framePending = true;
+  requestAnimationFrame(() => {
+    framePending = false;
+    reading.updateProgress();
+    article.positionPreview();
+    search.repositionOpen();
+  });
 };
 window.addEventListener("scroll", onScrollOrResize, { passive: true });
 window.addEventListener("resize", onScrollOrResize, { passive: true });
+window.addEventListener("wheel", () => reading.releasePin(), { passive: true });
+window.addEventListener("touchmove", () => reading.releasePin(), { passive: true });
 
 // Official Astro lifecycle: fires once on initial load and after every ClientRouter swap.
 const onPage = () => {

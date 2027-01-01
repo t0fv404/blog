@@ -5,8 +5,9 @@ import { markAstroImages } from "./images";
 
 type El = ReturnType<CheerioAPI>;
 const headingSelector = 'h1, h2, h3, h4, h5, h6, [role="heading"][aria-level]';
+const CALLOUT_SELECTOR = 'div[style^="border-inline-start:"]';
 const FEEDBACK = '<span class="copy-feedback" data-copy-label="copied" aria-hidden="true">Copied!</span><span class="copy-feedback" data-copy-label="error" aria-hidden="true">Failed</span>';
-const LINE_SCROLL = '<div class="code-scroll" tabindex="0" aria-label="代码内容"></div>';
+const LINE_SCROLL = '<div class="code-scroll" data-code-scroll tabindex="0" aria-label="代码内容"></div>';
 
 function mk($: CheerioAPI, html: string): El {
   return $(html).first();
@@ -35,10 +36,10 @@ function formatCodeBlocks($: CheerioAPI) {
     const details = mk($, `<details class="fold"${isMermaid ? "" : " open"}><summary class="code-head"><span class="code-language"></span></summary><div class="fold-body">${LINE_SCROLL}</div></details>`);
     details.children("summary").attr("aria-label", isMermaid ? "Mermaid 源码" : lang ? `${lang} 代码` : "代码内容")
       .children("span").text(isMermaid ? "Mermaid · 源码" : lang);
-    const numbers = `<span class="line-numbers" aria-hidden="true" data-pagefind-ignore>${Array.from({ length: lineCount }, (_, i) => `<span class="line-number">${i + 1}</span>`).join("")}</span>`;
+    const numbers = `<span class="line-numbers" aria-hidden="true" data-line-numbers data-copy-ignore data-pagefind-ignore>${Array.from({ length: lineCount }, (_, i) => `<span class="line-number">${i + 1}</span>`).join("")}</span>`;
     const scroll = details.find(".code-scroll").append(mk($, numbers));
 
-    const frame = mk($, '<div></div>').addClass(isMermaid ? "mermaid-source fold-with-actions" : "code-frame fold-with-actions")
+    const frame = mk($, '<div data-code-scope></div>').addClass(isMermaid ? "mermaid-source fold-with-actions" : "code-frame fold-with-actions")
       .append(details, copyControl($, "code-copy fold-actions", "复制代码", "Copy", { "data-copy": "code" }));
     pre.addClass("code-pre");
     if (isMermaid) {
@@ -61,8 +62,13 @@ function formatMath($: CheerioAPI) {
       const scroll = mk($, '<div class="math-scroll"></div>').append(math);
       control.append(scroll);
     } else control.append(math);
-    control.append(mk($, `<span class="math-copy-hint copy-control" aria-hidden="true" data-copy-state="idle" data-pagefind-ignore><span data-copy-label="idle">Copy MathML</span>${FEEDBACK}</span>`));
+    control.append(mk($, `<span class="math-copy-hint copy-control" aria-hidden="true" data-copy-state="idle" data-copy-ignore data-pagefind-ignore><span data-copy-label="idle">Copy MathML</span>${FEEDBACK}</span>`));
   }
+}
+
+// Tag Theorion callout blocks once so CSS and DOM checks never match inline style strings.
+function formatCallouts($: CheerioAPI) {
+  $(CALLOUT_SELECTOR).addClass("callout");
 }
 
 function formatMedia($: CheerioAPI) {
@@ -78,7 +84,7 @@ function formatMedia($: CheerioAPI) {
   for (const node of $("figure, .table-scroll, img").toArray()) {
     const element = $(node);
     if (element.closest(".content-disclosure, .post-entry, .footnote-endnote").length) continue;
-    if (element.is('div[style^="border-inline-start:"] > p:first-child > span > img.typst-frame')) {
+    if (element.is(".callout > p:first-child > span > img.typst-frame")) {
       element.attr("alt", "");
       continue;
     }
@@ -103,11 +109,12 @@ function formatMedia($: CheerioAPI) {
     if (number !== undefined && last?.type === "text") last.data = last.data.replace(/\d+$/, String(number));
   }
 
-  for (const node of tables) {
+  for (const [tableIndex, node] of tables.entries()) {
     const table = $(node);
+    table.attr("data-table-id", String(tableIndex));
     const scroll = table.parent();
     if (table.find("tr").length === 0 || !scroll.hasClass("table-scroll")) continue;
-    const actions = mk($, '<div class="table-copy-actions" role="group" aria-label="复制表格"></div>');
+    const actions = mk($, '<div class="table-copy-actions" role="group" aria-label="复制表格" data-copy-ignore></div>').attr("data-table-for", String(tableIndex));
     for (const [format, label] of [["tsv", "TSV"], ["markdown", "Markdown"], ["html", "HTML"]] as const) {
       actions.append(copyControl($, "", `Copy ${label}`, label, { "data-copy-table": format }, "Copy "));
     }
@@ -159,6 +166,7 @@ export function prepareTypstPage($: ReturnType<typeof load>, title: string) {
   if (repeated) first.remove();
 
   formatEndnotes($);
+  formatCallouts($);
   formatCodeBlocks($);
   formatMath($);
   formatMedia($);

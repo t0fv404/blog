@@ -15,7 +15,7 @@ interface Pagefind {
 
 const base = new URL(import.meta.env.BASE_URL, location.origin);
 let pagefind: Promise<Pagefind> | undefined;
-let fallback: Promise<Hit[]> | undefined;
+let searchTimer: number | undefined;
 let version = 0;
 
 function loadPagefind() {
@@ -31,9 +31,11 @@ function loadPagefind() {
 
 async function findHits(query: string, terms: string[]) {
   if (import.meta.env.DEV) {
-    fallback ??= fetch(new URL("search-index.json", base)).then(response => response.ok ? response.json() : []).catch(() => []);
+    // Always read fresh content in dev so edits to articles show up immediately.
+    const index: Hit[] = await fetch(new URL("search-index.json", base), { cache: "no-store" })
+      .then(response => response.ok ? response.json() : []).catch(() => []);
     const words = terms.map(term => term.toLowerCase());
-    return (await fallback).filter(({ title, description, date, category, content }) => {
+    return index.filter(({ title, description, date, category, content }) => {
       const searchable = [title, description, date, category, content].join(" ").toLowerCase();
       return words.every(word => searchable.includes(word));
     }).slice(0, 20);
@@ -94,22 +96,26 @@ function openResults(results: HTMLElement, form: HTMLFormElement) {
 }
 
 export function closeSearch() {
+  window.clearTimeout(searchTimer);
   version++;
   const results = document.querySelector<HTMLElement>("#search-results");
   if (results?.matches(":popover-open")) results.hidePopover();
 }
 
 export function onSearchInput(form: HTMLFormElement) {
-  void runSearch(form);
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => void runSearch(form), 120);
 }
 
 export function onSearchCompositionEnd(form: HTMLFormElement) {
+  window.clearTimeout(searchTimer);
   void runSearch(form);
 }
 
 export function onSearchSubmit(event: SubmitEvent) {
   if (!(event.target instanceof HTMLFormElement) || !event.target.classList.contains("search-box")) return;
   event.preventDefault();
+  window.clearTimeout(searchTimer);
   void runSearch(event.target);
 }
 

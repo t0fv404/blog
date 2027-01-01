@@ -1,5 +1,6 @@
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client";
 import { finishThemeTransition } from "./theme";
+import { releasePin, setActiveById } from "./reading";
 
 const root = document.documentElement;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -9,16 +10,21 @@ export function animateScrollToTop() {
   scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });
 }
 
+// Toggles between jumping to article bottom (when near top) and back to top.
+export function toggleScrollEdge() {
+  const toBottom = scrollY <= 120;
+  releasePin();
+  scrollTo({ top: toBottom ? document.documentElement.scrollHeight : 0, behavior: reducedMotion() ? "instant" : "smooth" });
+}
+
 export function jumpToAnchor(target: Element | undefined, hash: string) {
   for (let details = target?.closest<HTMLDetailsElement>("details:not([open])"); details;
     details = details.parentElement?.closest<HTMLDetailsElement>("details:not([open])")) {
     details.open = true;
   }
   if (hash && hash !== location.hash) {
-    history.replaceState(history.state, "", `${location.pathname}${location.search}${hash}`);
+    history.pushState(history.state, "", `${location.pathname}${location.search}${hash}`);
   }
-  const panel = document.querySelector<HTMLElement>(".heading-panel");
-  if (panel?.matches(":popover-open")) panel.hidePopover();
   if (!target) { animateScrollToTop(); return; }
   target.scrollIntoView({ behavior: reducedMotion() ? "instant" : "smooth", block: "start" });
   if (target instanceof HTMLElement) {
@@ -34,22 +40,24 @@ export function jumpToAnchor(target: Element | undefined, hash: string) {
 export function onAnchorClickCapture(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]");
-  if (!link || !link.closest(".article-body, .footnote-preview, .heading-panel") ||
+  if (!link || !link.closest(".article-body, [data-footnote-preview], .heading-tree") ||
       link.hasAttribute("download") || link.hasAttribute("data-astro-reload") ||
       (link.target && link.target.toLowerCase() !== "_self")) return;
   let url: URL;
   try { url = new URL(link.href); } catch { return; }
   if (url.origin !== location.origin || normalizePath(url.pathname) !== normalizePath(location.pathname) || url.search !== location.search) return;
   let target: Element | undefined;
+  let anchorId = "";
   if (url.hash) {
-    let id: string;
-    try { id = decodeURIComponent(url.hash.slice(1)); } catch { return; }
-    target = document.getElementById(id) ?? document.getElementsByName(id)[0];
-    if (!target && id.toLowerCase() !== "top") return;
+    try { anchorId = decodeURIComponent(url.hash.slice(1)); } catch { return; }
+    target = document.getElementById(anchorId) ?? document.getElementsByName(anchorId)[0];
+    if (!target && anchorId.toLowerCase() !== "top") return;
   }
   event.preventDefault();
   event.stopPropagation();
   jumpToAnchor(target, url.hash);
+  if (anchorId && target) setActiveById(anchorId);
+  link.closest<HTMLDetailsElement>("details.toc-inline")?.removeAttribute("open");
 }
 
 function cardTitleFor(doc: Document, target: URL) {
@@ -113,6 +121,21 @@ export function initNavigation() {
       if (activeBatch === b) activeBatch = undefined;
     }, { once: true });
     document.addEventListener("astro:after-swap", onAfterSwap, { once: true });
+  });
+
+  // Browser Back/Forward between pushed anchor entries: open folded ancestors and jump to the fragment.
+  window.addEventListener("hashchange", () => {
+    if (!location.hash) { setActiveById(undefined); animateScrollToTop(); return; }
+    let id: string;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(id);
+    if (!target) return;
+    for (let details = target.closest<HTMLDetailsElement>("details:not([open])"); details;
+      details = details.parentElement?.closest<HTMLDetailsElement>("details:not([open])") ?? null) {
+      details.open = true;
+    }
+    // Browser natively scrolls to the fragment on history traversal; keep highlight in sync.
+    setActiveById(id);
   });
 
   // The single astro:before-swap hook in the project.

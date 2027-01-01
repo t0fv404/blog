@@ -34,8 +34,8 @@ pre, code, kbd, samp { font-family: var(--mono); }
   border-top: 1px solid var(--theme-table-border);
 }
 
-/* Typst emits a blockquote; Theorion 0.6 emits a div with an inline border. */
-.article-body :is(blockquote, div[style^="border-inline-start:"]) {
+/* Typst blockquotes and Theorion callouts (tagged .callout at build time). */
+.article-body :is(blockquote, .callout) {
   margin: 1em 0;
   padding: 0.55em 1em;
   background: color-mix(in srgb, var(--theme-text) 5%, var(--theme-bg));
@@ -54,18 +54,18 @@ pre, code, kbd, samp { font-family: var(--mono); }
   font-style: italic;
   text-align: end;
 }
-.article-body div[style^="border-inline-start:"] {
+.article-body .callout {
   margin-block-end: 1em !important;
   padding-block: 0.55em !important;
   color: var(--theme-text) !important;
 }
-.article-body :is(blockquote, div[style^="border-inline-start:"]) > p:first-child { margin-block-start: 0; }
-.article-body :is(blockquote, div[style^="border-inline-start:"]) > p:last-child { margin-block-end: 0; }
-.article-body div[style^="border-inline-start:"] > p:first-child:has(> span > :is(img.typst-frame, svg)) {
+.article-body :is(blockquote, .callout) > p:first-child { margin-block-start: 0; }
+.article-body :is(blockquote, .callout) > p:last-child { margin-block-end: 0; }
+.article-body .callout > p:first-child:has(> span > :is(img.typst-frame, svg)) {
   margin-block-start: 0 !important;
   color: var(--theme-heading) !important;
 }
-.article-body div[style^="border-inline-start:"] > p:first-child > span > :is(img.typst-frame, svg) {
+.article-body .callout > p:first-child > span > :is(img.typst-frame, svg) {
   width: 1em;
   height: 1em;
   margin: 0;
@@ -277,7 +277,7 @@ pre, code, kbd, samp { font-family: var(--mono); }
   background: #53417b;
   color: #fff;
 }
-.mermaid-diagram.is-error {
+.mermaid-diagram[data-mermaid-state="error"] {
   display: block;
   color: #b42318;
   font-family: var(--mono);
@@ -285,7 +285,7 @@ pre, code, kbd, samp { font-family: var(--mono); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-html[data-theme="dark"] .mermaid-diagram.is-error { color: #ff8b81; }
+html[data-theme="dark"] .mermaid-diagram[data-mermaid-state="error"] { color: #ff8b81; }
 .code-head, .code-copy { font-family: inherit; font-size: 0.85rem; line-height: 1.2; }
 .code-head {
   display: grid;
@@ -338,7 +338,7 @@ html[data-theme="dark"] .mermaid-diagram.is-error { color: #ff8b81; }
   user-select: none;
 }
 .line-number { display: block; }
-.line-number.is-active { color: var(--theme-heading); }
+.line-number[data-active] { color: var(--theme-heading); }
 .code-scroll pre.code-pre {
   flex: 1 1 auto;
   min-width: max-content;
@@ -376,10 +376,12 @@ html[data-theme="dark"] .mermaid-diagram.is-error { color: #ff8b81; }
 .footnote-body table { width: auto; max-width: 100%; margin: 0.7em 0; font-size: 0.95em; }
 .footnote-preview {
   position: fixed;
+  inset: auto;
   z-index: 100;
   inline-size: max-content;
   max-inline-size: min(27rem, calc(100vw - 1.5rem));
   max-block-size: min(50vh, 24rem);
+  margin: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0.6rem 0.75rem;
@@ -390,18 +392,20 @@ html[data-theme="dark"] .mermaid-diagram.is-error { color: #ff8b81; }
   box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 16%);
   font-size: 0.92rem;
   line-height: 1.5;
-  visibility: hidden;
   opacity: 0;
-  pointer-events: none;
   transform: translateY(var(--footnote-shift, -0.3rem));
-  transition: opacity 160ms ease, transform 160ms ease, visibility 0s 160ms;
+  transition: opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete;
 }
-.footnote-preview.is-open {
-  visibility: visible;
+.footnote-preview:popover-open {
+  display: block;
   opacity: 1;
-  pointer-events: auto;
   transform: translateY(0);
-  transition-delay: 0s;
+}
+@starting-style {
+  .footnote-preview:popover-open {
+    opacity: 0;
+    transform: translateY(var(--footnote-shift, -0.3rem));
+  }
 }
 .footnote-preview :is(p, ul, ol, figure, .table-scroll, .math-block, .code-frame) { margin-block: 0.5em; }
 .footnote-preview img { margin-block: 0.4em; max-block-size: min(12rem, 32vh); object-fit: contain; }
@@ -416,7 +420,7 @@ html[data-theme="dark"] .mermaid-diagram.is-error { color: #ff8b81; }
 
 @media (max-width: 560px) {
   .article-body :is(ul, ol, dl) { padding-inline-start: 1.15rem; }
-  .article-body :is(blockquote, div[style^="border-inline-start:"]) { padding-inline: 0.8rem; }
+  .article-body :is(blockquote, .callout) { padding-inline: 0.8rem; }
   .table-scroll, .math-scroll { overscroll-behavior-inline: contain; }
   .article-body .table-scroll > table :is(th, td) { min-inline-size: 5.5rem; padding: 0.5rem 0.6rem; }
   .content-disclosure > summary, .table-copy-actions button { min-block-size: 2.125rem; }

@@ -35,6 +35,7 @@ export function markAstroImages($: CheerioAPI) {
     counts.set(src, index + 1);
     const props: Record<string, unknown> = { src, alt: img.attr("alt") ?? "", index, loading: "lazy", decoding: "async" };
     if (src.toLowerCase().endsWith(".svg")) props.format = "svg";
+    else if (src.toLowerCase().endsWith(".gif")) props.format = "gif"; // keep animation frames; never flatten to static webp
     else {
       const width = Number(img.attr("width"));
       props.format = "webp";

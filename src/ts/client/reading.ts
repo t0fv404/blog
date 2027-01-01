@@ -1,71 +1,114 @@
-// Table of contents progress ring and active-heading tracking. Uses native popover
-// and <details> states; observers are rebound only on Astro's single astro:page-load hook.
+// Table of contents: reading progress rail, active-heading tracking and native
+// <details> branch folding. Position-based active lookup (rather than a narrow
+// IntersectionObserver band) stays accurate after anchor jumps and fast scrolls.
 
-let watch: IntersectionObserver | undefined;
-let activeLink: HTMLAnchorElement | undefined;
-let openBranches: HTMLDetailsElement[] = [];
+let activeId: string | undefined;
+let pinnedId: string | undefined; // explicit anchor-jump target, released when scrolling away
+let headingEls: HTMLElement[] = [];
+let linksById = new Map<string, HTMLAnchorElement[]>();
+const autoOpened = new Set<HTMLDetailsElement>();
 
-function markCurrent(link: HTMLAnchorElement) {
-  if (!link.isConnected || link === activeLink) return;
-  activeLink?.removeAttribute("aria-current");
-  activeLink = link;
-  activeLink.setAttribute("aria-current", "location");
-  const next: HTMLDetailsElement[] = [];
-  for (let d = link.closest<HTMLDetailsElement>("details.fold"); d; d = d.parentElement?.closest<HTMLDetailsElement>("details.fold") ?? null) next.push(d);
-  for (const branch of openBranches) if (branch.isConnected && !next.includes(branch)) branch.open = false;
-  for (const branch of next) branch.open = true;
-  openBranches = next;
+function markCurrent(id: string) {
+  if (id === activeId) return;
+  if (activeId) for (const link of linksById.get(activeId) ?? []) link.removeAttribute("aria-current");
+  activeId = id;
+
+  const next = new Set<HTMLDetailsElement>();
+  const activeLinks = (linksById.get(id) ?? []).filter(link => link.isConnected);
+  for (const link of activeLinks) {
+    link.setAttribute("aria-current", "location");
+    for (let d = link.closest<HTMLDetailsElement>("details.fold"); d; d = d.parentElement?.closest<HTMLDetailsElement>("details.fold") ?? null) {
+      if (!d.classList.contains("toc-inline")) next.add(d); // outer inline <details> is user-controlled
+    }
+  }
+
+  // Close only branches the script opened itself; user-toggled branches are never auto-closed.
+  for (const branch of autoOpened) {
+    if (!branch.isConnected) { autoOpened.delete(branch); continue; }
+    if (!next.has(branch)) { branch.open = false; autoOpened.delete(branch); }
+  }
+  for (const branch of next) {
+    if (!branch.open) { branch.open = true; autoOpened.add(branch); }
+  }
+
+  // Reveal active links inside a scrollable sidebar without moving the page itself.
+  for (const link of activeLinks) {
+    const scroller = link.closest<HTMLElement>("[data-toc]");
+    if (!scroller) continue;
+    const c = scroller.getBoundingClientRect(), r = link.getBoundingClientRect();
+    if (r.top < c.top + 8) scroller.scrollTop += r.top - c.top - 8;
+    else if (r.bottom > c.bottom - 8) scroller.scrollTop += r.bottom - c.bottom + 8;
+  }
+}
+
+export function onClick(event: MouseEvent) {
+  const summary = event.target instanceof Element ? event.target.closest("summary") : null;
+  const details = summary?.parentElement;
+  // A manual toggle transfers branch ownership to the user before <details> flips open.
+  if (details instanceof HTMLDetailsElement && details.closest("[data-toc-tree]")) autoOpened.delete(details);
+}
+
+export function setActiveById(id?: string) {
+  pinnedId = id;
+  if (id) markCurrent(id);
+}
+
+// Released on explicit user scroll input (wheel/touch/keys), never by programmatic smooth scroll.
+export function releasePin() {
+  pinnedId = undefined;
 }
 
 export function resetPage() {
-  watch?.disconnect();
-  watch = undefined;
-  activeLink = undefined;
-  openBranches = [];
-  const panel = document.querySelector<HTMLElement>(".heading-panel");
-  const links = [...(panel?.querySelectorAll<HTMLAnchorElement>('.heading-tree a[href^="#"]') ?? [])];
-  const byHash = new Map(links.map(a => [decodeURIComponent(a.hash.slice(1)), a]));
-  const headings = [...byHash.keys()].map(id => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
-  const initial = headings.findLast(h => h.getBoundingClientRect().top <= innerHeight * 0.3) ?? headings[0];
-  if (initial) markCurrent(byHash.get(initial.id)!);
-  if (!headings.length || !("IntersectionObserver" in window)) return;
-  watch = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.isIntersecting && entry.target.isConnected) {
-        const link = byHash.get(entry.target.id);
-        if (link) markCurrent(link);
-      }
-    }
-  }, { rootMargin: "-15% 0px -70% 0px" });
-  headings.forEach(h => watch?.observe(h));
+  autoOpened.clear();
+  activeId = undefined;
+  pinnedId = undefined;
+  linksById = new Map();
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-toc-tree] a[href^='#']")) {
+    const href = link.getAttribute("href") ?? "";
+    let id: string;
+    try { id = decodeURIComponent(href.slice(1)); } catch { continue; }
+    if (!id) continue;
+    const list = linksById.get(id);
+    if (list) list.push(link); else linksById.set(id, [link]);
+  }
+  // Order headings by their position in the article DOM, NOT TOC link order (in the
+  // sidebar tree a <details> subtree precedes its parent <a> in DOM order).
+  headingEls = [...document.querySelectorAll<HTMLElement>(
+    ".article-column h1[id], .article-column h2[id], .article-column h3[id], .article-column h4[id], .article-column h5[id], .article-column h6[id], .article-column [role='heading'][id]",
+  )].filter(el => linksById.has(el.id));
 }
 
 export function updateProgress() {
-  const ring = document.querySelector<SVGCircleElement>(".progress-ring-value");
-  if (!ring) return;
+  // Batch all layout reads first (called once per rAF frame from index.ts).
+  const y = scrollY, vh = innerHeight;
   const article = document.querySelector<HTMLElement>(".article-column");
-  let progress = 0;
-  if (article) {
-    const start = article.getBoundingClientRect().top + scrollY;
-    const travel = article.offsetHeight - innerHeight;
-    progress = travel > 0 ? Math.min(1, Math.max(0, (scrollY - start) / travel)) : 0;
-  } else {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    progress = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-  }
-  const length = Number(ring.dataset.length ?? (ring.dataset.length = String(ring.getTotalLength())));
-  if (ring.style.strokeDasharray !== String(length)) ring.style.strokeDasharray = String(length);
-  ring.style.strokeDashoffset = String(length * (1 - progress));
-}
+  const start = article ? article.getBoundingClientRect().top + y : 0;
+  const travel = (article ? article.offsetHeight : document.documentElement.scrollHeight) - vh;
+  const progress = travel > 0 ? Math.min(1, Math.max(0, (y - start) / travel)) : 0;
+  const tops = headingEls.map(el => el.getBoundingClientRect().top);
 
-// Native popover toggle events do not bubble; index.ts registers this in capture phase.
-export function onToggle(event: ToggleEvent) {
-  if (!(event.target instanceof HTMLElement)) return;
-  if (event.target.classList.contains("heading-panel")) {
-    const button = document.querySelector<HTMLButtonElement>(".reading-progress-button");
-    const open = event.newState === "open";
-    button?.setAttribute("aria-expanded", String(open));
-    button?.setAttribute("aria-label", open ? "关闭页面目录" : "打开页面目录");
-  }
-}
+  const fill = document.querySelector<HTMLElement>("[data-toc-progress]");
+  if (fill) fill.style.transform = `scaleY(${progress.toFixed(4)})`;
 
+  // At the top offer "jump to bottom"; once scrolled away offer "back to top".
+  const mode = y <= 120 ? "bottom" : "top";
+  for (const btn of document.querySelectorAll<HTMLElement>("[data-scroll-edge]")) {
+    if (btn.dataset.mode !== mode) {
+      btn.dataset.mode = mode;
+      btn.textContent = mode === "bottom" ? "跳转到底部" : "回到顶部";
+    }
+  }
+
+  if (!headingEls.length) return;
+  // Hold explicit jump target during programmatic scroll; released only on user input.
+  if (pinnedId) {
+    markCurrent(pinnedId);
+    return;
+  }
+
+  const line = Math.max(90, vh * 0.18);
+  let index = 0;
+  for (let i = 0; i < tops.length; i++) if (tops[i] <= line) index = i;
+  if (y + vh >= document.documentElement.scrollHeight - 2) index = tops.length - 1;
+  markCurrent(headingEls[index].id);
+}
