@@ -34,7 +34,8 @@ function copyControl($: CheerioAPI, className: string, ariaLabel: string, label:
 // Build-time Shiki highlighting (server-side singleton). Emits flat token spans WITHOUT
 // wrapping <span class="line"> blocks, so \n between blocks never creates extra lines in <pre>.
 const SHIKI_LANGS = bundledLanguages as unknown as Record<string, LanguageInput>;
-const LANG_ALIASES: Record<string, string> = { "c++": "cpp", "c#": "csharp", shell: "bash", conf: "ini", tab: "bash" };
+// Map C fences to the C++ grammar so typedef'd types (WORD, Elf32_Word, etc.) get type colors.
+const LANG_ALIASES: Record<string, string> = { c: "cpp", "c++": "cpp", "c#": "csharp", shell: "bash", conf: "ini", tab: "bash" };
 const PLAIN_LANGS = new Set(["text", "txt", "plain", "plaintext", ""]);
 
 let shikiInstance: ReturnType<typeof createHighlighter> | undefined;
@@ -44,7 +45,7 @@ const requestedLangs = new Set<string>();
 async function highlightCodeHtml(source: string, lang: string) {
   const lower = lang.trim().toLowerCase();
   if (PLAIN_LANGS.has(lower)) return undefined;
-  const key = lower in SHIKI_LANGS ? lower : (LANG_ALIASES[lower] ?? lower);
+  const key = LANG_ALIASES[lower] ?? lower;
   if (key === "plaintext" || !(key in SHIKI_LANGS)) return undefined;
 
   try {

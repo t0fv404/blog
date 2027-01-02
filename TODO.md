@@ -1,7 +1,10 @@
 整理文章：
-ysyx
-distro void gentoo
+lang scala2/3 verilog
 tools 没写的
-os
-lang rust scala c/cpp python verilog
-docc
+
+gentookits void xbps
+net
+reverse
+
+应该默认展开一级目录
+手机端做回目录按钮和跳转按钮

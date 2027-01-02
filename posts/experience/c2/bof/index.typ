@@ -4,6 +4,7 @@
   description: "学习参考用，未在任何实战下使用。",
   date: datetime(year: 2026, month: 9, day: 29),
   modified: datetime(year: 2027, month: 1, day: 2),
+  category: "从 0 到 1 的计算机之旅/C2",
 )
 
 = BOF 原理

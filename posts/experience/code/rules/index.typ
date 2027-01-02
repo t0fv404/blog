@@ -3,6 +3,7 @@
   title: "项目开发原则",
   description: "个人对自己未来开发个人项目的原则总结",
   date: datetime(year: 2026, month: 8, day: 19),
+  category: "从 0 到 1 的计算机之旅/Code",
 )
 
 = 项目开发原则

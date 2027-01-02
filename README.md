@@ -16,20 +16,18 @@ npm run preview  # 预览构建产物
 
 ## 配置
 
-站点配置集中在根目录的 **`site.config.ts`**（纯数据文件）：
+站点配置集中在根目录的 `site.config.ts`：
 
 - 站点 URL、标题、描述、作者、`lang`、favicon、顶部导航、页脚版权与链接
 - 主题存储（`localStorage` / `sessionStorage` 与键名）
 - 内容目录（`posts`、`src/typst`）、默认分类、置顶/脚注标题文案、正文图片最大宽度
 - 发布防呆开关 `posts.failOnBuildError`
 
-其他外观/排版文件：
-
+其他配置文件：
+- `astro.config.mjs`：Astro 构建配置
 - `src/css/base.css`：样式
 - `src/typst/site.typ`：Typst 模板默认参数与排版规则
 - `src/astro/content.config.ts`：文章/页面 frontmatter 的 Zod 字段校验规则
-- `astro.config.mjs`：Astro 构建配置
-- `assets/`：原样复制到网站根目录的静态文件
 
 ## 编写与发布文章
 

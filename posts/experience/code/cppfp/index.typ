@@ -5,6 +5,7 @@
   description: "这是对 BV1zS97BnEma 的学习，实际上是对函数式思想的学习",
   date: datetime(year: 2026, month: 8, day: 19),
   modified: datetime(year: 2027, month: 1, day: 2),
+  category: "从 0 到 1 的计算机之旅/Code",
 )
 
 = C++ 的函数式邦国

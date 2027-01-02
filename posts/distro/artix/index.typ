@@ -4,16 +4,18 @@
   title: "Artix Linux 几日游",
   description: "不要再折腾 Linux 了，是时候转向更权威的 BSD 了。",
   date: datetime(year: 2026, month: 8, day: 29),
-  modified: datetime(year: 2026, month: 12, day: 12),
+  modified: datetime(year: 2027, month: 1, day: 2),
   category: "distro",
   lang: "zh",
 )
 
 = Artix Linux 几日游
 
-作为一个第一次深度使用 Linux 就直接配置 Arch+Niri#footnote[那时 Niri 还没火] 的人，我已经几乎魔怔了。经历了 Arch -> Gentoo -> PopOs -> Void 这些小众发行版和我本人的强迫症的折磨下，我的系统洁癖被治好了#footnote[并没有，不然为什么我现在想去用 BSD 了]，居然已经能接受 elogind 了。
+作为一个第一次深度使用 Linux 就直接配置 Arch+Niri#footnote[那时 Niri 还没火] 的人，我已经几乎魔怔了。经历了 Arch -> Gentoo -> PopOs -> Void 这些小众发行版和我本人的强迫症的折磨下，我的系统洁癖被治好了，居然已经能接受 elogind 了。
 
-在接受 elogind 后，为了比较小的系统占用和比较广泛的软件包支持，我决定使用 Artix 这个系统。但是我真没想到，这个系统能这么丑陋，因为它为了支持 Arch 的生态，必然是各种 patch 横飞，Arch 本来打包就丑了，这些更丑了，而且我也厌倦了写各种乱七八糟 init 的脚本。所以我最终还是打算使用 BSD 了，当然这是另一篇文章的故事，现在是时候把我的完整安装经验记录一下，不然就白白搞了。
+在接受 elogind 后，为了比较小的系统占用和比较广泛的软件包支持，我决定使用 Artix 这个系统。
+但是我真没想到，这个系统能这么丑陋，因为它为了支持 Arch 的生态，必然是各种 patch 横飞。
+Arch 本来打包就很丑了，现在这样就更丑了，而且我也厌倦了写各种乱七八糟 init 的脚本，有点打算使用 BSD 了，当然这是另一篇文章的故事，现在是时候把我的完整安装经验记录一下，不然就白白搞了。
 
 == 注意点
 
@@ -69,6 +71,7 @@ artix-chroot /mnt
 ```
 
 == 不写回的 zswap
+
 通过设置 cgroup 从而让 zswap 无法写到 swap 中，既有 zram 的效果，又能休眠，一举两得。
 ```sh
 mkdir etc/sysctl.d
@@ -85,6 +88,7 @@ EOF
 ```
 
 == 配置 UKI
+
 修改 `/etc/mkinitcpio.d/linux-zen.preset`，开启所有 uki 选项#footnote[注意，不建议开启 fallback，或者你可以根据自己需求修改 fallabck选项，fallback 由于去除了 autodetect hook 导致塞入了大量模块，文件大小可以膨胀到 300 MB 以上]，关闭原本选项：
 ```sh
 # mkinitcpio preset file for the 'linux-zen' package

@@ -3,6 +3,7 @@
   title: "龙芯杯 2026 败北教训",
   description: "连决赛都没参与进去，这恐怕败都算不上吧？但是在这种真正败北时大声说道：“杂鱼！”，才让人热血沸腾啊！",
   date: datetime(year: 2026, month: 8, day: 15),
+  category: "从 0 到 1 的计算机之旅/Contest",
 )
 
 = 龙芯杯 2026 败北教训

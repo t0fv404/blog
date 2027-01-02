@@ -3,7 +3,7 @@
   title: "PE",
   description: "PE 文件格式解析",
   date: datetime(year: 2026, month: 8, day: 31),
-  // modified: datetime(year: 2025, month: 1, day: 1),
+  modified: datetime(year: 2027, month: 1, day: 2),
   category: "os",
   lang: "zh",
 )
@@ -34,9 +34,8 @@
 
 === PE总结构
 
+下面由 ai 生成的：
 ```text
-ai生成的
-
 PE 文件结构
 ├─ DOS 头 (IMAGE_DOS_HEADER)
 │  ├─ e_magic: DOS 标识（固定为 0x5A4D，即 "MZ"）
@@ -127,39 +126,39 @@ PE 文件结构
 
 ```c
 IMAGE_DOS_HEADER {
-    WORD   e_magic;                // +0000h   -   EXE标志，“MZ”
-    WORD   e_cblp;                 // +0002h   -   最后（部分）页中的字节数
-    WORD   e_cp;                   // +0004h   -   文件中的全部和部分页数
-    WORD   e_crlc;                 // +0006h   -   重定位表中的指针数
-    WORD   e_cparhdr;              // +0008h   -   头部尺寸，以段落为单位
-    WORD   e_minalloc;             // +000ah   -   所需的最小附加段
-    WORD   e_maxalloc;             // +000ch   -   所需的最大附加段
-    WORD   e_ss;                   // +000eh   -   初始的SS值（相对偏移量）
-    WORD   e_sp;                   // +0010h   -   初始的SP值
-    WORD   e_csum;                 // +0012h   -   补码校验值
-    WORD   e_ip;                   // +0014h   -   初始的IP值
-    WORD   e_cs;                   // +0016h   -   初始的CS值
-    WORD   e_lfarlc;               // +0018h   -   重定位表的字节偏移量
-    WORD   e_ovno;                 // +001ah   -   覆盖号
-    WORD   e_res[4];               // +001ch   -   保留字00
-    WORD   e_oemid;                // +0024h   -   OEM标识符
-    WORD   e_oeminfo;              // +0026h   -   OEM信息
-    WORD   e_res2[10];             // +0028h   -   保留字
-    LONG   e_lfanew;               // +003ch   -   PE头相对于文件的偏移地址
+    WORD   e_magic;    // +0000h EXE标志，“MZ”
+    WORD   e_cblp;     // +0002h 最后（部分）页中的字节数
+    WORD   e_cp;       // +0004h 文件中的全部和部分页数
+    WORD   e_crlc;     // +0006h 重定位表中的指针数
+    WORD   e_cparhdr;  // +0008h 头部尺寸，以段落为单位
+    WORD   e_minalloc; // +000ah 所需的最小附加段
+    WORD   e_maxalloc; // +000ch 所需的最大附加段
+    WORD   e_ss;       // +000eh 初始的SS值（相对偏移量）
+    WORD   e_sp;       // +0010h 初始的SP值
+    WORD   e_csum;     // +0012h 补码校验值
+    WORD   e_ip;       // +0014h 初始的IP值
+    WORD   e_cs;       // +0016h 初始的CS值
+    WORD   e_lfarlc;   // +0018h 重定位表的字节偏移量
+    WORD   e_ovno;     // +001ah 覆盖号
+    WORD   e_res[4];   // +001ch 保留字00
+    WORD   e_oemid;    // +0024h OEM标识符
+    WORD   e_oeminfo;  // +0026h OEM信息
+    WORD   e_res2[10]; // +0028h 保留字
+    LONG   e_lfanew;   // +003ch PE头相对于文件的偏移地址
   }
 ```
 
-其中有用的就是`e_magic`和`e_lfanew`.
+其中有用的就是 `e_magic` 和 `e_lfanew`。
 
-DOS头下面是DOS stub,存放`data`(用来在dos环境运行时会输出的话,可以用来整活),如果用微软工具链生成里面会用个加密数据,存放相应版本号.
+DOS头下面是DOS stub,存放 `data`（用来在dos环境运行时会输出的话,可以用来整活）,如果用微软工具链生成里面会用个加密数据,存放相应版本号.
 
 == PE头IMAGE_NT_HEADERS
 
 ```c
 IMAGE_NT_HEADERS {
-    DWORD Signature;                      // +0000h   -   PE文件标识，“PE\0\0”
-    IMAGE_FILE_HEADER FileHeader;                   // +0004h   -   PE标准头
-    IMAGE_OPTIONAL_HEADER32 OptionalHeader;         // +0018h   -   PE扩展头,这里32位和64位不一样
+    DWORD Signature;                        // +0000h PE文件标识，“PE\0\0”
+    IMAGE_FILE_HEADER FileHeader;           // +0004h PE标准头
+    IMAGE_OPTIONAL_HEADER32 OptionalHeader; // +0018h PE扩展头,这里32位和64位不一样
 }
 ```
 
@@ -169,13 +168,13 @@ IMAGE_NT_HEADERS {
 
 ```c
 IMAGE_FILE_HEADER {
-    WORD    Machine;                             // +0004h   -   运行平台
-    WORD    NumberOfSections;                    // +0006h   -   PE中节的数量
-    DWORD   TimeDateStamp;                       // +0008h   -   文件创建日期和时间
-    DWORD   PointerToSymbolTable;                // +000ch   -   指向符号表
-    DWORD   NumberOfSymbols;                     // +0010h   -   符号表中的符号数量
-    WORD    SizeOfOptionalHeader;                // +0014h   -   扩展头结构的长度
-    WORD    Characteristics;                     // +0016h   -   文件属性,用来区分dll和pe,还有七七八八
+    WORD    Machine;              // +0004h 运行平台
+    WORD    NumberOfSections;     // +0006h PE中节的数量
+    DWORD   TimeDateStamp;        // +0008h 文件创建日期和时间
+    DWORD   PointerToSymbolTable; // +000ch 指向符号表
+    DWORD   NumberOfSymbols;      // +0010h 符号表中的符号数量
+    WORD    SizeOfOptionalHeader; // +0014h 扩展头结构的长度
+    WORD    Characteristics;      // +0016h 文件属性,用来区分dll和pe,还有七七八八
 }
 ```
 
@@ -183,37 +182,37 @@ IMAGE_FILE_HEADER {
 
 ```c
 IMAGE_OPTIONAL_HEADER {
-    WORD    Magic;                                 // +0018h   -   魔术字107h = ROM Image，10bh = PE32, 20bh = PE32+(就是64位)
-    BYTE    MajorLinkerVersion;                    // +001ah   -   链接器主版本号
-    BYTE    MinorLinkerVersion;                    // +001bh   -   链接器次版本号
-    DWORD   SizeOfCode;                            // +001ch   -   所有含代码的节的总大小
-    DWORD   SizeOfInitializedData;                 // +0020h   -   所有含已初始化数据的节的总大小(如.data,.rodata)
-    DWORD   SizeOfUninitializedData;               // +0024h   -   所有含未初始化数据的节的大小(如.bss)
-    DWORD   AddressOfEntryPoint;                   // +0028h   -   程序执行入口RVA
-    DWORD   BaseOfCode;                            // +002ch   -   代码的节的起始RVA
-    DWORD   BaseOfData;                            // +0030h   -   数据的节的起始RVA
-    DWORD   ImageBase;                             // +0034h   -   程序的建议装载地址
-    DWORD   SectionAlignment;                      // +0038h   -   内存中的节的对齐粒度
-    DWORD   FileAlignment;                         // +003ch   -   文件中的节的对齐粒度
-    WORD    MajorOperatingSystemVersion;           // +0040h   -   操作系统版本号
-    WORD    MinorOperatingSystemVersion;           // +0042h   -
-    WORD    MajorImageVersion;                     // +0044h   -   该PE的版本号
-    WORD    MinorImageVersion;                     // +0046h   -
-    WORD    MajorSubsystemVersion;                 // +0048h   -   所需子系统的版本号
-    WORD    MinorSubsystemVersion;                 // +004ah   -
-    DWORD   Win32VersionValue;                     // +004ch   -   未用
-    DWORD   SizeOfImage;                           // +0050h   -   内存中的整个PE映象尺寸
-    DWORD   SizeOfHeaders;                         // +0054h   -   所有头+节表的大小
-    DWORD   CheckSum;                              // +0058h   -   校验和,不符合加载器会拒绝加载
-    WORD    Subsystem;                             // +005ch   -   文件的子系统
-    WORD    DllCharacteristics;                    // +005eh   -   DLL文件特性
-    DWORD   SizeOfStackReserve;                    // +0060h   -   初始化时的栈大小
-    DWORD   SizeOfStackCommit;                     // +0064h   -   初始化时实际提交的栈大小
-    DWORD   SizeOfHeapReserve;                     // +0068h   -   初始化时保留的堆大小
-    DWORD   SizeOfHeapCommit;                      // +006ch   -   初始化时实际提交的堆大小
-    DWORD   LoaderFlags;                           // +0070h   -   与调试有关
-    DWORD   NumberOfRvaAndSizes;                   // +0074h   -   下面的数据目录结构的项目数量
-    IMAGE_DATA_DIRECTORY DataDirectory[IMAGE_NUMBEROF_DIRECTORY_ENTRIES];     // 0078h   -   数据目录,IMAGE_NUMBEROF_DIRECTORY_ENTRIES为16
+    WORD    Magic;                                                        // +0018h 魔术字107h = ROM Image，10bh = PE32, 20bh = PE32+(就是64位)
+    BYTE    MajorLinkerVersion;                                           // +001ah 链接器主版本号
+    BYTE    MinorLinkerVersion;                                           // +001bh 链接器次版本号
+    DWORD   SizeOfCode;                                                   // +001ch 所有含代码的节的总大小
+    DWORD   SizeOfInitializedData;                                        // +0020h 所有含已初始化数据的节的总大小(如.data,.rodata)
+    DWORD   SizeOfUninitializedData;                                      // +0024h 所有含未初始化数据的节的大小(如.bss)
+    DWORD   AddressOfEntryPoint;                                          // +0028h 程序执行入口RVA
+    DWORD   BaseOfCode;                                                   // +002ch 代码的节的起始RVA
+    DWORD   BaseOfData;                                                   // +0030h 数据的节的起始RVA
+    DWORD   ImageBase;                                                    // +0034h 程序的建议装载地址
+    DWORD   SectionAlignment;                                             // +0038h 内存中的节的对齐粒度
+    DWORD   FileAlignment;                                                // +003ch 文件中的节的对齐粒度
+    WORD    MajorOperatingSystemVersion;                                  // +0040h 操作系统版本号
+    WORD    MinorOperatingSystemVersion;                                  // +0042h
+    WORD    MajorImageVersion;                                            // +0044h 该PE的版本号
+    WORD    MinorImageVersion;                                            // +0046h
+    WORD    MajorSubsystemVersion;                                        // +0048h 所需子系统的版本号
+    WORD    MinorSubsystemVersion;                                        // +004ah
+    DWORD   Win32VersionValue;                                            // +004ch 未用
+    DWORD   SizeOfImage;                                                  // +0050h 内存中的整个PE映象尺寸
+    DWORD   SizeOfHeaders;                                                // +0054h 所有头+节表的大小
+    DWORD   CheckSum;                                                     // +0058h 校验和,不符合加载器会拒绝加载
+    WORD    Subsystem;                                                    // +005ch 文件的子系统
+    WORD    DllCharacteristics;                                           // +005eh DLL文件特性
+    DWORD   SizeOfStackReserve;                                           // +0060h 初始化时的栈大小
+    DWORD   SizeOfStackCommit;                                            // +0064h 初始化时实际提交的栈大小
+    DWORD   SizeOfHeapReserve;                                            // +0068h 初始化时保留的堆大小
+    DWORD   SizeOfHeapCommit;                                             // +006ch 初始化时实际提交的堆大小
+    DWORD   LoaderFlags;                                                  // +0070h 与调试有关
+    DWORD   NumberOfRvaAndSizes;                                          // +0074h 下面的数据目录结构的项目数量
+    IMAGE_DATA_DIRECTORY DataDirectory[IMAGE_NUMBEROF_DIRECTORY_ENTRIES]; // +0078h 数据目录,IMAGE_NUMBEROF_DIRECTORY_ENTRIES为16
 }
 ```
 
@@ -223,68 +222,65 @@ IMAGE_OPTIONAL_HEADER {
 
 ```c
 IMAGE_DATA_DIRECTORY {
-    DWORD   VirtualAddress;                 // +0000h   -   数据的起始RVA
-    DWORD   Size;                           // +0004h   -   数据块的长度
+    DWORD   VirtualAddress; // +0000h 数据的起始RVA
+    DWORD   Size;           // +0004h 数据块的长度
 }
 ```
 
 16个分别为:
-
-- 0. 导出表地址和大小
-- 1. 导入表地址和大小
-- 2. 资源表地址和大小
-- 3. 异常表地址和大小
-- 4. 属性证书数据地址和大小
-- 5. 基地址重定位表地址和大小
-- 6. 调试信息地址和大小
-- 7. 预留,数据都为0
-- 8. 指向全局指针寄存器的值
-- 9. 线程局部存储地址和大小
-- 10. 加载配置表地址和大小
-- 11. 绑定导入表地址和大小
-- 12. 导入函数地址表地址和大小
-- 13. 延迟导入表地址和大小
-- 14. CLR运行时头部数据地址和大小
-- 15. 系统保留
+0. 导出表地址和大小
++ 导入表地址和大小
++ 资源表地址和大小
++ 异常表地址和大小
++ 属性证书数据地址和大小
++ 基地址重定位表地址和大小
++ 调试信息地址和大小
++ 预留,数据都为0
++ 指向全局指针寄存器的值
++ 线程局部存储地址和大小
++ 加载配置表地址和大小
++ 绑定导入表地址和大小
++ 导入函数地址表地址和大小
++ 延迟导入表地址和大小
++ CLR运行时头部数据地址和大小
++ 系统保留
 
 == 节表头IMAGE_SECTION_HEADER
 
 ```c
 IMAGE_SECTION_HEADER {
-    BYTE    Name[IMAGE_SIZEOF_SHORT_NAME];   // +0000h   -   8个字节节名,如.text,.data这些
+    BYTE    Name[IMAGE_SIZEOF_SHORT_NAME]; // +0000h 8个字节节名,如.text,.data这些
     union {
-            DWORD   PhysicalAddress;         //物理地址（仅在某些系统中使用，现代 PE 文件中很少用到）
-            DWORD   VirtualSize;             //节在内存中的实际大小（未按内存对齐粒度扩展前的真实大小）
-    } Misc;                                  // +0008h   -   节区的尺寸
-    DWORD   VirtualAddress;                  // +000ch   -   节区的RVA地址
-    DWORD   SizeOfRawData;                   // +0010h   -   节在磁盘文件中的大小（按 FileAlignment 对齐后的尺寸）
-    DWORD   PointerToRawData;                // +0014h   -   节在磁盘文件中的起始偏移量（从文件开头计算）
-    DWORD   PointerToRelocations;            // +0018h   -   在OBJ文件中使用,指向节的重定位信息在文件中的偏移量
-    DWORD   PointerToLinenumbers;            // +001ch   -   行号表的位置（供调试用）
-    WORD    NumberOfRelocations;             // +0020h   -   在OBJ文件中使用,节的重定位项数量
-    WORD    NumberOfLinenumbers;             // +0022h   -   行号表中行号的数量
-    DWORD   Characteristics;                 // +0024h   -   节的属性,可读可写可执行,可丢弃
+            DWORD   PhysicalAddress;       // 物理地址（仅在某些系统中使用，现代 PE 文件中很少用到）
+            DWORD   VirtualSize;           // 节在内存中的实际大小（未按内存对齐粒度扩展前的真实大小）
+    } Misc;                                // +0008h 节区的尺寸
+    DWORD   VirtualAddress;                // +000ch 节区的RVA地址
+    DWORD   SizeOfRawData;                 // +0010h 节在磁盘文件中的大小（按 FileAlignment 对齐后的尺寸）
+    DWORD   PointerToRawData;              // +0014h 节在磁盘文件中的起始偏移量（从文件开头计算）
+    DWORD   PointerToRelocations;          // +0018h 在OBJ文件中使用,指向节的重定位信息在文件中的偏移量
+    DWORD   PointerToLinenumbers;          // +001ch 行号表的位置（供调试用）
+    WORD    NumberOfRelocations;           // +0020h 在OBJ文件中使用,节的重定位项数量
+    WORD    NumberOfLinenumbers;           // +0022h 行号表中行号的数量
+    DWORD   Characteristics;               // +0024h 节的属性,可读可写可执行,可丢弃
 }
 ```
 
 节(或者说块,和上面的数据目录项有重合):
-
-- .text
-- .data
-- .rdata
-- idata:导入表
-- edata:导出表
-- rsrc:资源,比如图标菜单等
-- .bss:现在少用了,往往是data段扩大到可以存放未初始化变量
-- .crt
-- .tls
-- .reloc:重定位表
-- .sdata
-- .srdata
-- .pdata:异常表
-- .debug:obj用的
-- .drectve:obj用的
-- .didat:非Release下能找到
+- `.text`
+- `.data`
+- `.rdata`
+- `idata`: 导入表
+- `edata`: 导出表
+- `rsrc`: 资源,比如图标菜单等
+- `.bss`: 现在少用了,往往是data段扩大到可以存放未初始化变量 - .crt
+- `.tls`
+- `.reloc`: 重定位表
+- `.sdata`
+- `.srdata`
+- `.pdata`: 异常表
+- `.debug`: obj用的
+- `.drectve`: obj用的
+- `.didat`: 非Release下能找到
 
 在编译的时候可以用编译器指令修改节的情况,比如用`#pragma`指令
 
@@ -336,9 +332,44 @@ typedef struct _IMAGE_EXPORT_DIRECTORY {
 } IMAGE_EXPORT_DIRECTORY, *PIMAGE_EXPORT_DIRECTORY;
 ```
 
-#figure(caption: "查找导出表")[
-  #image("export-lookup.png")
-]
+*查找导出表（按名称查找）：*
+
+```mermaid
+%%{init: {"layout": "dagre"}}%%
+flowchart LR
+    subgraph S1["第 1 步：根据函数名查找其数组索引"]
+        AON["AddressOfNames"] --> NA["名称指针数组<br/>(RVA to Name String)"]
+        NA -->|"索引 [0]"| N0["'Func1'"]
+        NA -->|"索引 [1]"| N1["'Func2' (查找目标)"]
+        NA -->|"索引 [2]"| N2["'Func3'"]
+    end
+
+    N1 -->|"找到 'Func2'，获得索引 [1]"| OA
+
+    subgraph S2["第 2 步：使用该索引在序号表中找到对应的序号"]
+        ANO["AddressOfNameOrdinals"] --> OA["名称序号数组<br/>(Ordinal Number)"]
+        OA -->|"索引 [0]"| O0["值 = 0"]
+        OA -->|"索引 [1]"| O1["值 = 2"]
+        OA -->|"索引 [2]"| O2["值 = 3"]
+    end
+
+    O1 -->|"获得序号值 2，作为地址表索引"| FA
+
+    subgraph S3["第 3 步：使用序号作为地址表的索引，定位函数地址"]
+        AOF["AddressOfFunctions"] --> FA["函数地址数组<br/>(RVA to Function)"]
+        FA -->|"索引 [0]"| F0["'Func1' 的入口地址"]
+        FA -->|"索引 [1]"| F1["..."]
+        FA -->|"索引 [2]"| F2["'Func2' 的入口地址"]
+        FA -->|"索引 [3]"| F3["'Func3' 的入口地址"]
+    end
+
+    F2 --> OK(("成功定位 'Func2' 地址"))
+
+    classDef highlight fill:#ffe0b2,stroke:#d9822b,color:#111;
+    class N1,O1 highlight;
+    classDef found fill:#90ee90,stroke:#228b22,color:#111;
+    class F2 found;
+```
 
 根据程序的自我修养中的说明,以前是采取序号来找RVA的,用来节省空间.后续发现如果dll删除了一个函数或者加一个函数,序号就要变,就不如直接找符号.
 
@@ -360,9 +391,40 @@ typedef struct _IMAGE_IMPORT_DESCRIPTOR {
 typedef IMAGE_IMPORT_DESCRIPTOR UNALIGNED *PIMAGE_IMPORT_DESCRIPTOR;
 ```
 
-#figure(caption: "iat 表")[
-  #image("import-iat.png")
-]
+*导入地址表（IAT）加载后状态：*
+
+```mermaid
+%%{init: {"layout": "dagre"}}%%
+flowchart TB
+    subgraph MEM["程序在内存中的状态"]
+        subgraph EXE["内存中的 .exe"]
+            CODE["代码: call [IAT 中<br/>MessageBoxA 的条目]"]
+            subgraph IATBOX["导入地址表 (IAT) - 已被修改"]
+                IAT["IAT"] --> REAL["<b>真实地址: 0x77D507EA</b>"]
+            end
+            CODE --> REAL
+        end
+
+        REAL -->|"指向"| MB
+
+        subgraph DLL["内存中的 user32.dll"]
+            MB["MessageBoxA 函数<br/>@ 0x77D507EA"]
+        end
+
+        subgraph INTBOX["导入名称表 (INT) - 保持不变"]
+            INT["INT"] --> RVA["RVA 指向 'MessageBoxA' 字符串"]
+        end
+
+        subgraph LOADER["Windows 加载器 (Loader) 的工作"]
+            L["<b>1. 加载 user32.dll</b><br/><b>2. 查找 MessageBoxA 地址</b>（例如 0x77D507EA）<br/><b>3. 用真实地址填充 IAT</b>"]
+        end
+    end
+
+    L -.->|"加载时写入真实地址"| REAL
+
+    classDef found fill:#90ee90,stroke:#228b22,color:#111;
+    class REAL found;
+```
 
 也有输入绑定的技术,就是在确保dll加载在相应基址上,在确保dll导出表符号位置不变的情况下,不过这个不重要,了解一下即可
 
@@ -429,9 +491,54 @@ typedef struct _IMAGE_RESOURCE_DATA_ENTRY {
   [字体目录 (Font Directory)], [07h], [版本信息 (Version Information)], [10h],
 )
 
-#figure(caption: "资源表")[
-  #image("resource-tree.png")
-]
+*资源表的三层目录结构：*
+
+```mermaid
+%%{init: {"layout": "dagre"}}%%
+flowchart TB
+    subgraph L1["第1层: 资源类型 (Resource Type)"]
+        D1["<b>IMAGE_RESOURCE_DIRECTORY</b><br/>资源根目录"] --> E1["IMAGE_RESOURCE_DIRECTORY_ENTRY<br/>例如: 图标/ICON，位图/BITMAP 等"]
+    end
+
+    E1 -->|"OffsetToData (指向子目录)"| D2
+
+    subgraph L2["第2层: 资源名/ID (Name/ID)"]
+        D2["<b>IMAGE_RESOURCE_DIRECTORY</b><br/>第2层目录"]
+        BYID{"<b>按ID索引</b><br/>IMAGE_RESOURCE_DIRECTORY_ENTRY"}
+        BYNAME{"<b>按名称索引</b><br/>IMAGE_RESOURCE_DIRECTORY_ENTRY"}
+        D2 --> BYID
+        D2 --> BYNAME
+    end
+
+    BYID -->|"OffsetToData (指向子目录)"| D3
+    BYNAME -->|"OffsetToData (指向子目录)"| D3
+    BYNAME -->|"Name (偏移量)"| STR["<b>IMAGE_RESOURCE_DIR_STRING_U</b><br/>Length<br/>NameString (UNICODE字符串)"]
+
+    subgraph L3["第3层: 语言 (Language)"]
+        D3["<b>IMAGE_RESOURCE_DIRECTORY</b><br/>第3层目录"]
+        LANG{"<b>按语言索引</b><br/>IMAGE_RESOURCE_DIRECTORY_ENTRY"}
+        D3 --> LANG
+    end
+
+    LANG -->|"OffsetToData (指向数据)"| DE
+
+    subgraph FINAL["最终资源数据"]
+        DE["IMAGE_RESOURCE_DATA_ENTRY<br/>资源数据入口"]
+        BLOB(("资源数据块<br/>Size"))
+        DE -->|"OffsetToData (RVA)"| BLOB
+    end
+
+    classDef dirNode fill:#fde2e2,stroke:#c05050,color:#111;
+    class D1,D2,D3 dirNode;
+    classDef entryNode fill:#e8f6fd,stroke:#4a90c2,color:#111;
+    class E1,BYID,BYNAME,LANG entryNode;
+    classDef strNode fill:#fff8d6,stroke:#c2a65a,color:#111;
+    class STR strNode;
+    classDef dataNode fill:#eef3f8,stroke:#6b7d8c,color:#111;
+    class DE dataNode;
+    classDef blobNode fill:#d9f7d4,stroke:#228b22,color:#111;
+    class BLOB blobNode;
+```
 
 === TLS表
 

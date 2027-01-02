@@ -1,255 +1,456 @@
-== 仓库和包
+#import "/src/typst/site.typ": template
+#import "@preview/tablem:0.3.0": *
+#show: template.with(
+  title: "全盘加密+安全启动+全 LLVM+全局 lto+全局 O3 优化+musl 的 Gentoo 安装教程",
+  description: "太酷潮了，完美符合我对操作系统的性幻想",
+  date: datetime(year: 2027, month: 1, day: 2),
+  // modified: datetime(year: 2027, month: 1, day: 2),
+  category: "distro",
+  lang: "zh",
+)
 
-=== overlay
+= 全盘加密+安全启动+全 LLVM+全局 lto+全局 O3 优化+musl 的 Gentoo 安装教程
 
-=== ebuild
+本教程只针对我个人，如果你要参考请着重注意文章发布时间和修改时间，以及以官方文档为准。
+参考文档：
+- #link("https://www.zhihu.com/question/550951106")[类似方案的 overlay]
+- #link("https://kagaranakaki.top/posts/gentoo-musl-llvm-pc-migration/gentoo-musl-llvm-pc-migration/")[类似方案的配置博客]
 
-=== 打包流程和工具
+== stage1
+=== 准备
 
-== 包管理器
-=== 标志
+使用喜欢的 liveCD 环境启动，并且按照自己的想法分区和挂载。
 
-- N: 新软件包（尚未安装）
-- S: 安装到新 SLOT（多个版本并存）
-- U: 更新（到另一版本）
-- D: 降级（最佳版本似乎是较低的版本）
-- r: 重新安装（因某种原因强制执行，可能是出于槽位或子槽位的原因）
-- R: 替换（重新合并同一版本）
-- F: 获取受限（必须手动下载）
-- f: 获取受限（已经下载）
-- g: 远程二进制软件包（自动从二进制软件包服务器下载）
-- I: 交互式（需要用户输入）
-- B: 被另一软件包阻塞（冲突尚未解决）
-- b: 被另一软件包阻塞（冲突已自动解决）
-- \#: package.mask
-- \*: 缺少关键字
-- \~: 不稳定关键字
+=== 下载 stage3 并解压
 
-=== 文件
+如果想从 stage1 编译到 stage3，请查阅官方文档。
 
-记录配置之外的比较有用的文件位置：
-- 仓库位置：/var/db/repos
-- distfile 下载位置：/var/cache/distfile
-- 默认配置：/usr/share/portage/config/sets/
-- 用户指定的所有软件包列表：/var/lib/portage/world
-- 用户指定的所有软件包集合：/var/lib/portage/world_sets
-- 任务待恢复列表：/var/cache/edb/mtimedb
-- 自动更新和备份配置文件的设置：/etc/dispatch-conf.conf
-- 记录已合并的软件包及 emerge 的调用情况：/var/log/emerge.log
-- 记录上一次调用 emerge 时的所有获取操作：/var/log/emerge-fetch.log
+下载并解压 stage3：
+```bash
+cd /mnt/gentoo # 仿照官方做法将磁盘挂载在 /mnt/gentoo 上
+# 根据官方文档下载 stage3 包，并验证签名和校验哈希
+tar xpvf stage3-*.tar.xz --xattrs-include='*.*' --numeric-owner -C /mnt/gentoo # 解压
+```
 
-=== 其余工具
+后续是否 chroot 请自行判断，如果使用 gentoo 的 liveCD 使用下列命令 chroot:
+```bash
+cp --dereference /etc/resolv.conf /mnt/gentoo/etc/ # 复制 DNS 配置
+mount --types proc /proc /mnt/gentoo/proc          # 挂载进程信息
+mount --rbind /sys /mnt/gentoo/sys                 # 绑定挂载系统信息
+mount --rbind /dev /mnt/gentoo/dev                 # 绑定挂载设备节点
+mount --rbind /run /mnt/gentoo/run                 # 绑定挂载运行时信息
+mount --make-rslave /mnt/gentoo/sys                # 设置为从属挂载 (防止卸载时影响宿主)
+mount --make-rslave /mnt/gentoo/dev
+mount --make-rslave /mnt/gentoo/run
+chroot /mnt/gentoo /bin/bash # 切换根目录到新系统
+```
 
-- emerge-webrsync: 拉取快照，方便快速安装
-- emaint: 维护和检查的工具
-- glsa-check: 安全公告
-- fixpackages: 对已安装的包根据配置迁移和更新
-- etc-update: 用于更新 etc 配置，其配置文件放在 /etc/etc-update.conf
-- env-update: 读取 /etc/env.d 后自动生成 /etc/profile.env 和 /etc/ld.so.conf，接着使用 ldconfig 更新 /etc/ld.so.cache。变更只对新进程有效
-- dispatch-conf: u 替换，z 删除，n 跳过，e 编辑，m 交互式合并，l 查看差异，t 切换新旧版本。配置文件在 /etc/dispatch-conf.conf
-- regenworld: 根据 emerge.log 和已安装软件包，来重建 world
+在 chroot 环境下执行：
+```bash
+source /etc/profile             # 加载环境变量
+export PS1="(chroot) ${PS1}"    # 修改提示符以区分环境
+```
 
-=== emerge
+== stage2
+=== 配置 make.conf
 
-并不是严格按照 man 文档的格式说明操作和选项，只是按照我的习惯理解写。
+*特殊优化说明：*
+- 内存足够大时可以配置 #link("https://wiki.gentoo.org/wiki/Tmpfs")[tmpfs] 加速编译和减少硬盘损耗。
+- #link("https://wiki.gentoo.org/wiki/Ccache")[ccache] 和 #link("https://wiki.gentoo.org/wiki/Sccache")[sccache] 可以和 portage 配置，请自行查看官方 wiki。
+- pgo 编译优化是根据你的运行情况的优化编译两次，必须严格遵守 pgo 步骤，否则达不成好效果还破坏正常编译流程。除非软件本身有 pgo 标志，否则不建议使用。
+- lto 编译会增加较多时间，请酌情使用。clang 强烈推荐使用 thinlto
 
-==== 仓库同步和缓存维护
+==== glibc+gcc
 
-`--sync`: 更新在 repos.conf 合法的仓库
-`--regen`: 检查并更新仓库中所有 ebuild 的依赖缓存，rsync 用户通常通过 `--sync` 更新缓存
+由于此前我也使用过 glibc+gcc 的配置并且写下教程，故而相关教程就直接放在这里面了。
+`/etc/portage/make.conf`:
+```bash
+# 这些警告指示 LTO 可能导致的运行时问题，将其提升为错误
+# -Werror=odr: One Definition Rule 违规（多次定义同一符号）
+# -Werror=lto-type-mismatch: LTO 类型不匹配
+# -Werror=strict-aliasing: 严格别名违规
+WARNING_FLAGS="-Werror=odr -Werror=lto-type-mismatch -Werror=strict-aliasing"
 
-==== 安装和更新
-===== 操作
+# -march=native: 针对当前 CPU 优化，也可以直接指明架构
+# -O3: 优化级别 3，默认开启许多优化选项
+# -pipe: 使用管道而非临时文件加速编译
+# -fno-semantic-interposition: 避免动态链接器插入符号影响进一步优化
+# -fno-plt: 改变外部函数调用方式，可能降低调用开销
+# -flto: 启用链接时优化，最高强度
+# -floop-block -fgraphite-identity -floop-parallelize-all: 分析环路成本，需要重新编译 gcc
+COMMON_FLAGS="-march=native -O3 -pipe -fno-semantic-interposition -fno-plt"
+GCC_FLAGS="${COMMON_FLAGS} ${WARNING_FLAGS} -flto -floop-block -fgraphite-identity -floop-parallelize-all"
+CFLAGS="${GCC_FLAGS}"                         # C
+CXXFLAGS="${GCC_FLAGS}"                       # Cpp
+FCFLAGS="${GCC_FLAGS}"                        # Fortran
+FFLAGS="${GCC_FLAGS}"                         # Fortran 77
+RUSTFLAGS="${RUSTFLAGS} -C target-cpu=native" # Rust
+CARGO_PROFILE_RELEASE_LTO="fat"               # Cargo release profile 下开启 full lto
+COMMON_LDFLAGS="${LDFLAGS}"                   # 默认 ld 设置，供 env 下配置使用
+LDFLAGS="${COMMON_LDFLAGS} ${GCC_FLAGS}"      # ld
 
-`--resume/-r`: 继续执行最近中止的安装，恢复好一个后可以继续使用恢复更早的，可以添加其他选项
-`--update/-u`: 将软件包更新到可用的最佳版本
+LC_MESSAGES=C.utf8
+MAKEOPTS="-j16 -l17" # 设置编译线程数和负荷，保守是以一个线程 2GB 内存的负荷计算
 
-===== 选项
-====== 安装行为
+# 没有开启 secureboot，因为后续使用 sbctl 来签名
+USE="
+lto pgo openmp graphite
+modules-sign dist-kernel
+nls cjk dbus policykit wayland
+-elogind -systemd -gnome -gnome-keyring -kde -plasma -X -xwayland
+-gtk-doc -doc -test -examples
+"
+ACCEPT_LICENSE="* -@EULA" # 接受除专有软件包外的所有许可
+ACCEPT_KEYWORDS="~amd64" # 接受不稳定包
+GENTOO_MIRRORS="https://mirrors.cernet.edu.cn/gentoo https://mirrors.cernet.edu.cn/gentoo-zh"
 
-`--deep/-D`: 强制 emerge 考虑软件包的整个依赖树，并更新里面所有包
-`--oneshot/-1`: 照常安装/升级指定软件包，但不把它登记为 @world 的直接目标
-`--select/-w`: 将指定的软件包添加到 world 集合
-`--noreplace/-n`: 跳过指定目标中已安装的软件包，可用于将软件包加入 world 而不重新安装
-`--skipfirst`: 此选项仅在与 `--resume` 一起使用时有效。它会从待继续处理的列表中移除第一个软件包。将重新计算剩余软件包的依赖，并自动舍弃依赖未得到满足或被屏蔽的软件包。
+# --ask: 安装前询问确认
+# --ask-enter-invalid: 避免误按回车自动接受
+# --verbose: 显示详细 USE 变更/依赖信息
+# --changed-use: 使用的 USE 发生变化时重建
+# --alert: 依赖计算完成时响铃提示
+EMERGE_DEFAULT_OPTS="--ask --ask-enter-invalid --verbose --changed-use --alert --jobs=2"
 
-====== 重新安装
+# candy: 彩色进度条
+# parallel-install: 并行安装
+# mount-sandbox: 在原有的沙箱上更强的隔离
+# binpkg-request-signature: 要求 GPG 签名
+# sfperms: 收紧权限
+# getbinpkg: 默认安装二进制包，不启用，可以使用 --getbinpkg 来临时安装二进制包
+FEATURES="candy parallel-install mount-sandbox binpkg-request-signature sfperms"
+```
 
-`--changed-deps`: 如果一个安装包的依赖声明发生改变则重新安装
-`--changed-deps-report`: 只报告依赖声明的改变不重装
-`--changed-slot`: 如果已安装包构建后，其 ebuild 的 SLOT 元数据变了，就重新安装该包
-`--changed-use/-U`: 让 emerge 替换那些构建完成后相应 ebuild 的依赖已发生变化的已安装软件包
-`--emptytree/-e`: 重新安装目标软件包及其完整依赖树中的所有软件包，就好像当前没有安装任何软件包一样
-`--newrepo`: 让 emerge 在软件包改由其他仓库提供时重新编译它
-`--newuse/-N`: 让 emerge 将编译后 USE 标志发生变化的已安装软件包纳入处理范围
-`--reinstall-atoms ATOMS`: 将匹配的软件包视为未安装，必要时重新安装，以空格分隔包名或槽位原子
+`/etc/portage/env/llvm-lto.conf`:
+```bash
+WARNING_FLAGS="-Werror=odr -Werror=strict-aliasing"
+LLVM_FLAGS="${COMMON_FLAGS} ${WARNING_FLAGS} -flto=thin"
+CFLAGS="${LLVM_FLAGS}"
+CXXFLAGS="${LLVM_FLAGS}"
+FCFLAGS="${LLVM_FLAGS}"
+FFLAGS="${LLVM_FLAGS}"
+# -C link-arg=-flto=thin Rust 调用链接器不会使用我们的 LDFLAGS，所以需要我们主动传递
+RUSTFLAGS="${RUSTFLAGS} -C linker-plugin-lto -C linker=clang -C link-arg=-flto=thin -C link-arg=-fuse-ld=lld"
+CARGO_PROFILE_RELEASE_LTO="thin"
+LDFLAGS="${COMMON_LDFLAGS} ${LLVM_FLAGS} -fuse-ld=lld"
 
-====== 依赖重建
+CC="clang"
+CXX="clang++"
+CPP="clang-cpp"
+AR="llvm-ar"
+NM="llvm-nm"
+RANLIB="llvm-ranlib"
+```
 
-`--rebuild-if-new-slot`: 默认启用，安装较新槽位时重建可改用该槽位的 := 依赖包，以便清理旧槽位，同时启用 `--complete-graph`，不控制仅由子槽位变化触发的重建
-`--rebuild-if-new-rev`: 从源码构建构建时依赖时，若尚未安装相同版本和修订号的依赖包，则重建依赖它的软件包
-`--rebuild-if-new-ver`: 从源码构建构建时依赖时，若尚未安装相同版本的依赖包，则重建依赖它的软件包，忽略修订号
-`--rebuild-if-unbuilt`: 构建时依赖从源码构建时，重建依赖它的软件包
-`--rebuild-exclude ATOMS`: 不因构建时依赖重建规则而重建匹配的软件包，以空格分隔包名或槽位原子
-`--rebuild-ignore ATOMS`: 构建时依赖重建规则不因匹配的依赖包而触发其他包重建，以空格分隔包名或槽位原子
+==== musl+llvm
 
-====== 依赖选择
+相比 glibc+gcc 去除 `/etc/portage/env/llvm-lto.conf`，并且修改 USE 以下值：
+```bash
+WARNING_FLAGS="-Werror=odr -Werror=strict-aliasing"
+COMMON_FLAGS="-march=native -O3 -pipe -fno-semantic-interposition -fno-plt"
+LLVM_FLAGS="${COMMON_FLAGS} ${WARNING_FLAGS} -flto=thin"
+RUSTFLAGS="${RUSTFLAGS} -C target-cpu=native -C linker-plugin-lto -C linker=clang -C link-arg=-flto=thin -C link-arg=-fuse-ld=lld" # Rust
+CARGO_PROFILE_RELEASE_LTO="thin" # Cargo release profile 下开启 full lto
+LDFLAGS="${LDFLAGS} ${LLVM_FLAGS} -fuse-ld=lld"
+```
 
-`--cycle-break`: 出现环形依赖后先临时改变 USE 标志构建一次打破环形依赖后用当前 USE 重新构建
-`--onlydeps/-o`: 只安装指定软件包的依赖，跳过目标软件包本身
-`--onlydeps-with-rdeps`: 使用 `--onlydeps` 时纳入运行时依赖，默认启用，设为 n 时只纳入构建时依赖
-`--onlydeps-with-ideps`: 同时使用 `--onlydeps` 和 `--onlydeps-with-rdeps=n` 时纳入安装时依赖，默认禁用
-`--with-test-deps`: 为指定目标纳入 test USE 条件下的依赖，即使 FEATURES 没有启用 test
-`--accept-properties=ACCEPT_PROPERTIES`: 临时追加 ACCEPT_PROPERTIES 设置，使用 `-*` 可清除原有设置
-`--accept-restrict=ACCEPT_RESTRICT`: 临时追加 ACCEPT_RESTRICT 设置，使用 `-*` 可清除原有设置
-`--ignore-world`: 忽略 `@world` 及其依赖，`--complete-graph` 只检查指定目标的深层依赖，可能破坏其他已安装包的依赖，建议配合 `--ask`
+=== 其余编译配置
 
-====== autounmask
+`/etc/portage/package.use/00video_cards`：
+```bash
+*/* VIDEO_CARDS: -* amdgpu radeonsi # 去掉其他显卡支持，写上自己显卡
+```
 
-`--autounmask`: 根据需要自动解除对软件包的屏蔽并生成 package.use 设置的点文件
-`--autounmask-backtrack`: 当 Portage 发现需要修改配置时，仍允许依赖求解器回溯，尝试其他方案
-`--autounmask-write`: 将更改写入配置文件末尾或者目录字典序最后一个文件末尾
-`--autounmask-continue` `--autounmask-wirte` 后继续安装，隐含 `--autounmask-backtrack=y`，建议和 `--ask` 使用避免系统损坏
-`--autounmask-only`: 预览 autounmask 配置更改，不安装
-`--autounmask-unrestricted-atoms`: 让 package.accept_keywords 和 package.unmask 规则尽可能使用 `>=` 而非 `=`。USE 和许可证默认使用 `>=`
-`--autounmask-keep-{keepwords,masks}`: 禁止 autounmask 对 accept_keywords/unmask 的修改
-`--autounmask-{license,use}`: 允许修改 license/use
+执行：
+```bash
+emerge-webrsync # 务必用这个，直接从 distfile 源拉去快照，快很多
+emerge --oneshot app-portage/cpuid2cpuflags
+echo "*/* $(cpuid2cpuflags)" >> /etc/portage/package.use/00cpu-flags
+```
 
-====== 非安装
+=== 配置 binpkgs
 
-`--noconfmem`: 忽略受 CONFIG_PROTECT 保护的配置文件已处理记录，使相同配置每次都重新进入合并处理
-`--quiet-build`: 构建输出只重定向到日志
-`--keep-going`: 出错后尽可能继续执行
-`--fail-clean`: 清理临时文件，不建议开启，方便查看失败原因
-`--fetchonly/-f`: 只下载 USE 设置的内容，不安装
-`--fetch-all-url/-F`: 只下载软件包所有内容，不安装
-`--read-news`: 如果有未读新闻，则提示通过 eselect 阅读。除非启用了 `--ask`，否则此选项 不起作用。
+`/etc/portage/binrepos.conf/gentoo.conf`：
+```bash
+[gentoo]
+priority = 1
+sync-uri = https://mirrors.cernet.edu.cn/gentoo/releases/amd64/binpackages/23.0/x86-64-v3
+location = /var/cache/binhost/gentoo
+verify-signature = true
+```
 
-==== 卸载和清理
+`/etc/portage/binrepos.conf/gentoo-zh.conf`
+```bash
+[gentoo-zh]
+priority = 10
+sync-uri = https://mirrors.cernet.edu.cn/gentoo-zh/unstable/binpkgs/x86-64
+location = /var/cache/binhost/gentoo-zh
+verify-signature = true
+```
 
-`--deselect/-W`: 从 world 文件删除，下面的删除操作都包含这一步，可与使用 `--deselect=n` 阻止
-`--clean`: 移除带有 slot 软件包中除最近安装之外的所有软件包
-`--prune/-P`: 从系统中移除某个软件包除已安装的最高版本之外的所有版本
-`--depclean/-c`: 根据 @world 集合构建完整依赖树，清理之外的软件包
-`--unmerge/-C`: 强制删除
-`--rage-clean`: 跳过倒计时的 `--unmerge`
+=== 导入签名
+```bash
+emerge sec-keys/openpgp-keys-gentoozh # 下载 gentoozh 公钥
+getuto # 导入二进制包签名公钥
+# 下面导入 gentoo-zh 的公钥
+gpg --homedir /etc/portage/gnupg --import /usr/share/openpgp-keys/gentoozh.asc
+gpg --homedir /etc/portage/gnupg --batch --yes --pinentry-mode loopback \
+    --passphrase-file /etc/portage/gnupg/pass \
+    --lsign-key 6A0726AF1476A2F382C6AC6638A0234EC16AD42E
+gpg --homedir /etc/portage/gnupg --check-trustdb
+eselect news read # 清理一下新闻
+```
 
-==== 搜索
+=== 编译套件
+==== mold
 
-操作：
-`--search/-s`: 在 ebuild 仓库搜索，默认不区分大小写，可以使用 `%` 来启用正则搜索
-`--searchdesc/-S`: `-s` 之外还搜索描述字段，默认当成正则表达式
+#quote(block: true)[TODO: musl 的 128kb栈大小对于 mold 编译 curl 会爆，需要修改一下。]
 
-选项（以下均默认启用）：
-`--fuzzy-search`: 启用模糊搜索，不支持正则
-`--regex-search-auto`: 如果搜索字符串是有效正则表达式且符合 emerge 要求，自动启用正则表达式
-`--search-index`: 开启索引搜索
-`--search-similarity RERCENTAGE`: 模糊搜索最低相似度，默认 80
+mold 是当前最高效的链接器，我们使用它：
+```sh
+emerge --ask sys-devel/mold
+```
 
-==== 本地操作
+接下来修改 portage 使用的链接器。
 
-`--info`: 显示系统和软件包信息，供提交缺陷报告使用，可用 `--verbose` 显示更多信息
-`--status`: 查看当前 emerge 进程正在构建的软件包状态
-`--config`: 执行软件包安装后脚本
-`--list-sets`: 列出可用的软件包集合
+`/etc/portage/make.conf`:
+```bash
+COMMON_LDFLAGS="${LDFLAGS} -fuse-ld=mold"
+```
 
-=== 选项
+`/etc/portage/env/llvm-lto`:
+```bash
+RUSTFLAGS="${RUSTFLAGS} -C linker-plugin-lto -C linker=clang -C link-arg=-fuse-ld=mold"
+```
 
-部分默认启用的选项不写入，放一些独立性比较高的选项。
+==== gcc
 
-==== root
+如果选择 gcc，由于开启了 graphite，需要重新编译一下。如果赶时间，请去掉相应编译选项：
+```bash
+emerge -1 sys-devel/gcc
+```
 
-`--config-root=DIR`: 设置 PORTAGE_CONFIGROOT 环境变量。
-`--root=DIR`: 设置 ROOT 环境变量。
-`--sysroot=DIR`: 设置 SYSROOT 环境变量。
+==== llvm
 
-==== 默认参数
+llvm 需要先重新编译，执行：
+```bash
+echo 'llvm-core/llvm binutils-plugin' > /etc/portage/package.use/llvm
+emerge --ask llvm-core/llvm llvm-core/clang
+```
 
-`--ignore-default-opts`: 忽略 EMERGE_DEFAULT_OPTS
+=== 配置 portage 源
 
-==== 交互和任务控制
+配置 portage 的 git 源，相比 rsync 更快，虽然我要不知道为什么，明明 git 有历史记录而 rsync 是差异传输：
+```bash
+emerge --ask app-eselect/eselect-repository
+eselect repository add gentoo git https://mirrors.cernet.edu.cn/gentoo-portage.git
+eselect repository add guru git https://github.com/gentoo/guru.git
+eselect repository add gentoo-zh git https://mirrors.cernet.edu.cn/gentoo-zh.git
+eselect repository add msul git https://github.com/12101111/overlay.git # 如果使用 musl+llvm 请执行
+emaint sync -r gentoo guru gentoo-zh msul
+emerge --sync
+```
 
-`--ask/-a`: 询问是否确认执行
-`--alert/-A`: 在计算好依赖后输出终端响铃字符提醒
-`--ask-enter-invalid`: Enter 不当成合法输入
-`--jobs/-j [JOBS]`: 指定同时构建或者卸载的软件包数量。如果给出此选项但不带参数，emerge 将不限制可同时运行的任务数；如果给出的参数为 0，emerge 会将任务数限制为处理器数量
-`--load/-l [LOAD]`: 指定 emerge 平均载荷
-`--jobs-tmpdir-require-free-gb[=GB]`: 指定启动额外的 emerge 任务前，PORTAGE_TMPDIR 必须具备的剩余容量。默认为 18 GiB
-`--pretend/-p`: 不实际执行
+=== 选择 profile
 
-==== 输出显示
+根据自己想法选择相应 Profile，本教程选择个人认为最小的桌面环境：
+```bash
+eselect profile list # 列出所有可用 Profile
+eselect profile set <相应数字> # 选择 Profile
+emerge -avuDN @world # 更新系统以匹配新 Profile (a:询问 v:详细 u:升级 D:深层依赖 N:新USE)
+```
 
-`--alphabetical`: 把已启用的和未启用的 USE 分好组再排序显示
-`--color`: 启用或禁用彩色输出。此选项会覆盖 NO_COLOR 和 NOCOLOR
-`--columns`: 与 `--pretend` 一起使用时，将软件包名称、新版本和旧版本分列对齐显示，以便剪切和粘贴
-`--circular-deps-report [ text | json ]`: 选择循环依赖报告的格式
-`--quiet/-q`: 简化输出
-`--verbose/-v`: 详情输出
-`--nospinner`: 禁用依赖计算时的旋转进度指示器
+=== 配置内核
 
-==== 筛选和依赖
+这部分过于复杂，强烈建议自行查看 wiki 确认需求：https://wiki.gentoo.org/wiki/Handbook:AMD64/Installation/Kernel
 
-`--exclude/-X`: emerge 不会安装匹配的软件，用空格间隔选择多个软件包
-`--nodeps/-O`: 不处理依赖，安装时隐含 `--backtrack=0`，也可与 `--prune` 一起跳过依赖检查
-`--with-bdeps`: 将非必需的构建时依赖纳入依赖计算，源码安装时自动启用，使用二进制包时需显式启用，`--depclean` 默认启用以保留这些依赖，可用 n 覆盖
+==== bootloader
 
-===== 二进制包
-====== 安装
+`/etc/portage/package.use/systemd-boot`:
+```txt
+sys-apps/systemd boot
+sys-apps/systemd-utils boot kernel-install
+sys-kernel/installkernel systemd systemd-boot
+```
 
-`--usepkgonly/--getbinpkgonly`: 只获取二进制包，会影响 `--binpkg` 开头的选项
-`--usepkg/-k`: 有可用二进制包时优先使用 PKGDIR 中的包，隐含 `--with-bdeps=n`，可显式指定 y 纳入构建时依赖
-`--usepkgonly/-K`: 只使用 PKGDIR 中的二进制包，所需二进制包不全则中止，依赖计算不使用 ebuild 仓库并忽略屏蔽信息，隐含 `--with-bdeps=n` 和 `--binpkg-respect-use=n`
-`--getbinpkg/-g`: 从 binrepos.conf 或 PORTAGE_BINHOST 指定的服务器获取二进制包信息并用于依赖计算，隐含 `--usepkg/-k`
-`--getbinpkgonly/-G`: 获取远程二进制包，本地与远程包不同时优先远程包，隐含 `--usepkgonly` 和 `--binpkg-respect-use=n`
-`--nobindeps`: 启用 `--usepkg/-k` 时，仅对指定的原子或集合选用二进制包，依赖优先从源码构建，忽略命令行和 repos.conf 中的 usepkg-exclude/usepkg-include 设置
-`--useoldpkg-atoms ATOMS`: 对匹配的软件包优先选用已有二进制包，即使存在更新的源码版本，以空格分隔包名或槽位原子
-`--quickpkg-direct`: 直接将已安装包作为二进制包来源，来源为 / 时必须用 `--root=DIR` 指定目标根目录，来源目录在操作期间应保持不变，受保护配置文件由 QUICKPKG_DEFAULT_OPTS 控制，配置文件未被纳入时发出警告
-`--quickpkg-direct-root=DIR`: 指定 `--quickpkg-direct` 的软件包来源根目录，默认为 /，操作期间应保持不变
+```sh
+mkdir -p /etc/cmdline.d
+ln -s /etc/kernel/cmdline /etc/cmdline.d/00-installkernel.conf # 虽然我们使用 uki，但是万一以后不用了呢？所以这里还是配置一下
+```
 
-====== 筛选
+==== secureboot&modules-sign
 
-`--usepkg-exclude ATOMS`: 不使用匹配的二进制包，以空格分隔包名或槽位原子
-`--usepkg-include ATOMS`: 只使用匹配的二进制包，以空格分隔包名或槽位
-`--usepkg-exclude-live`: 不使用 live ebuild 的二进制包
-`--getbinpkg-exclude ATOMS`: 不下载匹配的远程二进制包，本地包仍可使用，以空格分隔包名或槽位原子
-`--getbinpkg-include ATOMS`: 只下载匹配的远程二进制包，本地包仍可使用，以空格分隔包名或槽位原子
+```sh
+cd /root
+openssl req -new -noenc -utf8 -sha256 -x509 -outform PEM -out kernel_key.pem -keyout kernel_key.pem
+chown root:root kernel_key.pem
+chmod 400 kernel_key.pem
+```
 
-====== 构建
+在 `/etc/portage/make.conf` 中添加:
+```bash
+# Optionally, to use custom signing keys.
+MODULES_SIGN_KEY="/root/kernel_key.pem"
+MODULES_SIGN_CERT="/root/kernel_key.pem" # Only required if the MODULES_SIGN_KEY does not also contain the certificate.
+MODULES_SIGN_HASH="sha512" # Defaults to sha512.
+# Optionally, to boot with secureboot enabled, may be the same or different signing key.
+SECUREBOOT_SIGN_KEY="/root/kernel_key.pem"
+SECUREBOOT_SIGN_CERT="/root/kernel_key.pem"
+```
 
-`--buildpkg/-b`: 安装软件包的同时构建二进制软件包
-`--buildpkgonly/-B`: 为所有处理的 ebuild 创建二进制软件包，而不实际合并这些软件包。前提构建时依赖已经在系统里了
-`--buildpkg-exclude`: 以空格分隔的软件包原子列表，不为列表构建二进制软件包
-`--pkg-format`: 指定生成二进制包的格式，可选 tar、rpm 或两者的组合
+在 `/etc/dracut.conf.d/uki.conf` 添加:
+```ini
+uefi_secureboot_key="/root/kernel_key.pem"
+uefi_secureboot_cert="/root/kernel_key.pem"
+```
 
-====== 重建
+==== uki
 
-`--rebuilt-binaries`: 比较 BUILD_TIME，用重建过的二进制包替换已安装包，只使用二进制包并同时指定 `--update` 和 `--deep` 时自动启用
-`--rebuilt-binaries-timestamp=TIMESTAMP`: 配合 `--rebuilt-binaries`，只考虑 BUILD_TIME 同时大于指定时间戳和已安装包构建时间的二进制包
+`/etc/portage/package.use/dist-uki`:
+```txt
+sys-apps/systemd-utils boot kernel-install # systemd-stub
+sys-kernel/installkernel dracut uki
+```
 
-=== gentoolkit
+`/etc/dracut.conf.d/uki.conf`:
+```ini
+uefi="yes"
 
-一个本地查找信息工具套件，非常好用。至少 `-h` 的输出比 emerge 像人类使用的工具了，所以我就在这里记录一下工具能干什么，不一一列举他们的选项
+hostonly="yes" # 生成针对当前机器的 initramfs
+hostonly_mode=strict # 严格优化
+hostonly_cmdline="no" # 不管其他地方 cmdline
+use_fstab="yes" # 生成 initramfs 时使用 fstab 信息
+early_microcode="yes"
 
-查询：
-- equery: 对单个包的查询关系
-- epkginfo: 等于 equery meta
-- eshowkw: 显示软件包的不同架构的关键字状态
-- euse: 查询 USE 标志和修改 USE
+kernel_cmdline="rd.luks.allow-discards rd.luks.uuid=UUID rd.luks.name=UUID=NAME root=/dev/mapper/NAME resume=/dev/mapper/NAME resume_offset=OFFSET quiet loglevel=3"
+add_dracutmodules+=" crypt resume "
+omit_dracutmodules+=" usrmount "
+```
 
-ebuild:
-- ebump: 添加 ebuild 的修订号
-- ekeywork: 修改 ebuild 的 KEYWORDS
-- imlate: 比较架构之间或稳定与测试关键字覆盖情况
-- merge-driver-ekeyword: Git 的专用合并驱动，帮助处理不同分支同时修改 ebuild KEYWORDS 时产生的合并冲突
+```bash
+emerge --ask sys-apps/systemd-utils sys-kernel/installkernel sys-kernel/gentoo-kernel sys-kernel/linux-firmware sys-firmware/sof-firmware sys-fs/cryptsetup
+emerge --ask sys-firmware/intel-microcode # 可选，amd 微码默认在 linux-firmware
+bootctl install --esp-path=/efi --no-variables
+### 若你的系统不支持导入密钥，请执行下面命令
+emerge --ask sys-boot/shim sys-boot/mokutil sys-boot/efibootmgr
+cp /usr/share/shim/BOOTX64.EFI /efi/EFI/systemd/shimx64.efi
+cp /usr/share/shim/mmx64.efi /efi/EFI/systemd/mmx64.efi
+echo "systemd-bootx64.efi," | iconv -f us-ascii -t utf-16le > /efi/EFI/systemd/options.csv
+openssl x509 -in /root/kernel_key.pem -inform PEM -out /root/kernel_key.der -outform DER
+mokutil --import /root/kernel_key.der
+efibootmgr --create --disk /dev/boot-disk --part boot-partition-id --loader '\EFI\systemd\shimx64.efi' --label 'Systemd-boot via Shim' --unicode '\EFI\systemd\systemd-bootx64.efi'
+### 结束
+bootctl list # 确认内核可启动
+```
 
-杂项：
-- eclean/eclean-dist/eclean-pkg: 清理缓存
-- revdep-rebuild: 扫描可执行文件和共享库，找出缺失共享库导致的链接问题，确定所属软件包并使用 emerge 重建
+== stage3
+=== 磁盘分区配置
 
-=== portage-utils
+如果需要 fstrim，对相应的加密分区添加 discard 挂载属性
 
-第三个工具组了，由此可见 gentoo 包管理器前端设计的失败，真得一坨。
+=== 本地化
 
-甚至有一堆功能都是十分相似的，不过 portage-utils 功能会更强大一点，不过我更喜欢 gentoolkit 的前端。所以我应该会两个都装，如果发现什么功能 gentoolkit 解决不了就是 portage-utils。
+```bash
+ln -sf ../usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo "en_US.UTF-8 UTF-8" > /etc/locale.gen
+echo "zh_CN.UTF-8 UTF-8" >> /etc/locale.gen
+locale-gen
+eselect locale set en_US.utf8   # 设置系统默认语言 (建议用英文以免乱码) 可以在 bashrc 修改以达到桌面环境中文的效果
+env-update && source /etc/profile && export PS1="(chroot) ${PS1}"
+```
 
-打包的话肯定要多使用 portage-utils 了。
+=== openrc
+
+我十分不理解为什么 openrc 有配置网络的功能，所以我打算去除：
+`/etc/portage/package.use/openrc`:
+```txt
+sys-apps/openrc sysv-utils -sysvinit -netifrc -newnet
+```
+
+改 sysvinit 为 openrc-init 并且重新编译：
+```bash
+echo kernel_cmdline+=" init=/sbin/openrc-init " > /etc/dracut.conf.d/openrc-init.conf
+cd /etc/init.d
+for n in $(seq 1 6); do ln -s agetty agetty.tty$n; rc-update add agetty.tty$n default; done
+emerge --deselect sys-apps/sysvinit
+emerge --ask --oneshot --newuse --verbose sys-apps/openrc
+```
+
+=== 系统配置
+
+```bash
+nano /etc/rc.conf # 配置系统服务
+nano /etc/conf.d/keymaps # 键盘
+nano /etc/conf.d/hwclock # 时钟选项
+echo "gentoo" > /etc/hostname # 主机名
+nano /etc/hosts # 网络名
+dbus-uuidgen --ensure=/etc/machine-id # dbus
+```
+
+=== 网络和蓝牙配置
+```bash
+echo "net-wireless/iwd -standalone" > /etc/portage/package.use/iwd
+emerge --ask net-misc/dhcpcd net-wireless/iwd net-wireless/bluez net-wireless/bluez-tools
+rc-update add dhcpcd default
+rc-update add iwd default
+rc-update add bluetooth default
+```
+
+=== 添加用户和密码
+```bash
+USER=<用户名>
+passwd
+useradd -m -G wheel -s /bin/bash $USER # 记得修改这个Username
+passwd $USER # 还有这个
+echo "app-admin/doas persist" > /etc/portage/package.use/doas
+emerge -a app-admin/doas # 使用doas，习惯sudo可以用sudo
+touch /etc/doas.conf
+chown -c root:root /etc/doas.conf
+chmod -c 0400 /etc/doas.conf
+echo "permit persist :wheel" > /etc/doas.conf
+```
+
+=== 添加软件
+```bash
+# TODO mlocate?
+emerge --ask app-admin/sysklogd sys-process/dcron sys-apps/mlocate app-shells/bash-completion net-misc/openntpd app-editors/helix app-portage/gentoolkit
+emerge --unmerge nano # 不喜欢nano
+# 日志 cron bash补全 时钟调准 编辑用
+crontab /etc/crontab # 初始化
+rc-update add sysklogd default
+rc-update add sshd default
+rc-update add openntpd default
+```
+
+cronie 脚本：
+```tab
+0 */6 * * *     /usr/bin/modprobed-db store &> /dev/null
+fstrim ......
+```
+
+添加文件系统工具：
+```bash
+emerge --ask sys-fs/e2fsprogs sys-fs/xfsprogs sys-fs/dosfstools sys-fs/btrfs-progs sys-fs/f2fs-tools sys-fs/ntfs3g sys-block/io-scheduler-udev-rules
+```
+
+=== 重启系统尝试登陆
+
+chroot:
+```bash
+cd /
+rm /stage3-*.tar.*
+emerge --depclean
+exit
+```
+
+liveCD:
+```bash
+cd
+umount -l /mnt/gentoo/dev{/shm,/pts,}
+umount -R /mnt/gentoo
+reboot
+```
+
+== new world
+
+
+gentoo 已经通过 pambase 依赖 xdg_pam 创建 xdg 相关环境变量，在用户模式下启动 dbus 提供会话总线，在用户模式下启动 pipewire 相关服务。添加用户在 audio，video，seatd 来获得 seatd 支持

@@ -4,8 +4,9 @@
   title: "乱序超标量 CPU 设计思路",
   description: "《超标量处理器设计》的读书笔记和个人思考",
   date: datetime(year: 2026, month: 8, day: 19),
-  modified: datetime(year: 2026, month: 12, day: 4),
+  modified: datetime(year: 2027, month: 1, day: 2),
   lang: "zh",
+  category: "System",
 )
 
 = 乱序超标量 CPU 设计思路
@@ -182,22 +183,31 @@ flowchart LR
 
 #mermaid(
   ```mermaid
-  %%{init: {"flowchart": {"nodeSpacing": 22, "rankSpacing": 28, "wrappingWidth": 440}}}%%
+  %%{init: {"layout": "elk", "elk": {"forceNodeModelOrder": true}, "flowchart": {"nodeSpacing": 22, "rankSpacing": 28, "wrappingWidth": 440}}}%%
   flowchart TB
-      READ_ADDR("当前读地址") -->|读 Index / Offset| ADDR_MUX{{"地址 MUX"}}
-      DELAY_ADDR{"写地址寄存器"} -->|写 Index / Offset| ADDR_MUX
-      CTRL("读写控制") -.-> ADDR_MUX
-      ADDR_MUX -->|Index：10，Offset：4| RAM
-
-      STORE_DATA("待写字节：0x2A") -->|存入写数据| DELAY_DATA{"写数据寄存器"}
-      DELAY_DATA -->|写数据（Wr_data）| RAM
-      REG{"写命中寄存器"} -.->|写使能（wen）| RAM
-
+      READ_ADDR("当前读地址")
+      DELAY_ADDR{"写地址寄存器"}
+      CTRL("读写控制")
+      STORE_DATA("待写字节：0x2A")
+      REG{"写命中寄存器"}
+      ADDR_MUX{{"地址 MUX"}}
+      DELAY_DATA{"写数据寄存器"}
+      MATCH("地址匹配")
       @RAM@
-      RAM -->|读数据（rd_data）| RESULT_MUX{{"结果 MUX"}}
+      RESULT_MUX{{"结果 MUX"}}
+      RESULT("读取结果：0x2A")
+
+      READ_ADDR -->|读 Index / Offset| ADDR_MUX
+      DELAY_ADDR -->|写 Index / Offset| ADDR_MUX
+      CTRL -.-> ADDR_MUX
+      ADDR_MUX -->|Index：10，Offset：4| RAM
+      STORE_DATA -->|存入写数据| DELAY_DATA
+      DELAY_DATA -->|写数据（Wr_data）| RAM
+      REG -.->|写使能（wen）| RAM
+      RAM -->|读数据（rd_data）| RESULT_MUX
       DELAY_DATA -->|旁路数据：0x2A| RESULT_MUX
-      MATCH("地址匹配") -.->|选择旁路| RESULT_MUX
-      RESULT_MUX --> RESULT("读取结果：0x2A")
+      MATCH -.->|选择旁路| RESULT_MUX
+      RESULT_MUX --> RESULT
 
       classDef reg fill:#345b80,stroke:#82b6e9,color:#fff,stroke-width:2px;
       class DELAY_ADDR,DELAY_DATA,REG reg;
@@ -790,9 +800,67 @@ D: sub p33,p18,p19
 
 ===== 使用 ROB 实现重命名
 
-#figure(caption: "基于 ROB 重命名")[
-  #image("ROB 重命名.png")
-]
+*将 PRF 集成在 ROB 中：*
+
+#mermaid(
+  ```mermaid
+  %%{init: {"flowchart": {"wrappingWidth": 600}}}%%
+  flowchart LR
+      HEAD["ROB head<br/>Oldest（最老）"] --> ROB
+      TAIL["ROB tail<br/>Newest（最新）"] --> ROB
+      @ROB@
+      @ARF@
+      ROB -->|Retire| ARF
+  ```,
+  ROB: mermaid-table("ROB（集成物理寄存器堆 PRF）", ```
+    ROB（指令） | PRF（数据）
+    ⋮ | ⋮
+    inst | data
+    inst | data
+    ⋮ | ⋮
+    inst | data
+    inst | data
+    ⋮ | ⋮
+  ```),
+  ARF: mermaid-table("Architecture Register File", ```
+    R0 | data
+    R1 | data
+    ⋮ | ⋮
+    R31 | data
+  ```, header: false),
+)
+
+*RAT 重命名映射与读取路径（基于 ROB）：*
+
+#mermaid(
+  ```mermaid
+  %%{init: {"flowchart": {"wrappingWidth": 600}}}%%
+  flowchart LR
+      ARCH_REG["逻辑寄存器<br/>Arch.reg"] --> RAT
+      @RAT@
+      @ARF@
+      @ROB@
+      RAT -->|"ARF/ROB：选 ARF"| ARF
+      RAT -->|"ROB pointer"| ROB
+      ROB -->|Retire| ARF
+  ```,
+  RAT: mermaid-table("重命名映射表（RAT）", ```
+    ARF/ROB | ROB pointer
+    0（在 ARF） | —
+    1（在 ROB） | 表项 k
+  ```),
+  ARF: mermaid-table("Architecture Register File", ```
+    ⋮
+    > value
+    ⋮
+  ```, header: false),
+  ROB: mermaid-table("ROB", ```
+    ⋮
+    ⋮
+    > value（表项 k）
+    ⋮
+  ```, header: false),
+)
 
 任何指令在提交之前，它都是推测的，其数据会一直待在 ROB 中。提交后会写在 ARF 。
 
@@ -807,9 +875,37 @@ D: sub p33,p18,p19
 
 ===== 扩展 ARF 实现重命名
 
-#figure(caption: "扩展 ARF 重命名")[
-  #image("扩展 ARF 重命名.png")
-]
+*扩展 ARF 重命名：*
+
+#mermaid(
+  ```mermaid
+  %%{init: {"flowchart": {"wrappingWidth": 600}}}%%
+  flowchart LR
+      ARCH_REG["逻辑寄存器<br/>Arch.reg"] --> RAT
+      @RAT@
+      @ARF@
+      @PRF@
+      RAT -->|"ARF/PRF：选 ARF"| ARF
+      RAT -->|"PRF pointer"| PRF
+      PRF -->|Retire| ARF
+  ```,
+  RAT: mermaid-table("重命名映射表（RAT）", ```
+    ARF/PRF | PRF pointer
+    0（在 ARF） | —
+    1（在 PRF） | 表项 k
+  ```),
+  ARF: mermaid-table("Architecture Register File", ```
+    ⋮
+    > value
+    ⋮
+  ```, header: false),
+  PRF: mermaid-table("Physical Register File", ```
+    ⋮
+    ⋮
+    > value（表项 k）
+    ⋮
+  ```, header: false),
+)
 
 这种方法本质是 ROB 的延申，既然 ROB 用来做重命名有面积浪费，那么我们就把这个部分独立出来，这个被称为 PRF（Physical Register File，物理寄存器堆）。
 
@@ -823,9 +919,37 @@ D: sub p33,p18,p19
 
 ===== 统一的 PRF 实现重命名
 
-#figure(caption: "使用统一的 PRF 重命名")[
-  #image("统一的 PRF 重命名.png")
-]
+*统一的 PRF 重命名：*
+
+#mermaid(
+  ```mermaid
+  %%{init: {"flowchart": {"wrappingWidth": 600}}}%%
+  flowchart LR
+      ARCH_REG["逻辑寄存器<br/>Arch.reg"] --> RAT
+      @RAT@
+      @PRF@
+      @FREE@
+      RAT -->|"Phy.Reg.ID"| PRF
+      PRF -.-|"分配 / 回收空闲号"| FREE
+  ```,
+  RAT: mermaid-table("重命名映射表\nRegister renaming table", ```
+    ⋮
+    > Phy.Reg.ID
+    ⋮
+  ```, header: false),
+  PRF: mermaid-table("Physical Register File", ```
+    ⋮
+    * value
+    ⋮
+  ```, header: false),
+  FREE: mermaid-table("Free List（空闲列表 FIFO）", ```
+    * Phy.Reg.ID | ← Head pointer
+    · |
+    ⋮ |
+    · |
+    * Phy.Reg.ID | ← Tail pointer
+  ```, header: false),
+)
 
 我们可以把 ARF 和 PRF 合并，称为统一的 PRF（Physics Register File，物理寄存器堆），其中存储所有推测的和正确的寄存器值。
 
